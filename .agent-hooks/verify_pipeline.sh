@@ -6,7 +6,7 @@ AGENT="${1:-codex}"
 STATE_DIR=".agent-hooks/state"
 STATE_FILE="${STATE_DIR}/pipeline_state"
 LOG_DIR="${STATE_DIR}/logs"
-REVIEW_INSTRUCTION="Full Rust verification passed. Before stopping, review only the current uncommitted Rust-related changes (*.rs, Cargo.toml, Cargo.lock, build.rs, rust-toolchain, rust-toolchain.toml, and .cargo/**) for correctness, regressions, security, and test coverage. Do not review unrelated changes, including Markdown files. Fix every actionable finding within the requested scope. If you change Rust-related files, finish the fixes and let the Stop hook rerun verification before claiming completion. If there are no findings, report that explicitly and stop."
+REVIEW_INSTRUCTION="Rust のすべての検証に合格しました。作業を終了する前に、現在の未コミットの変更のうち、Rust 関連ファイル（*.rs、Cargo.toml、Cargo.lock、build.rs、rust-toolchain、rust-toolchain.toml、.cargo/**）のみを対象として、コード品質、正確性、リグレッション、セキュリティ、テストカバレッジの観点でレビューしてください。Markdown ファイルを含む、対象範囲外の変更はレビューしないでください。指定された範囲内で、修正可能な指摘事項をすべて修正してください。Rust 関連ファイルを変更した場合は、すべての修正を完了し、Stop hook による再検証が完了してから、作業の完了を報告してください。指摘事項がない場合は、その旨を明示的に報告し、作業を終了してください。"
 RUST_PATHS=(
   ':(glob)*.rs'
   ':(glob)**/*.rs'
@@ -119,12 +119,12 @@ if [ "${PHASE}" != "build_pending" ]; then
     PHASE="build_pending"
     CHECK_FINGERPRINT="${FINGERPRINT}"
     save_state
-    emit_continue "make check passed. Next run make build if Rust-related changes remain unchanged."
+    emit_continue "make check に合格しました。Rust 関連の変更に追加の変更がない場合は、次に make build を実行してください。"
   else
     PHASE="check_pending"
     CHECK_FINGERPRINT=""
     save_state
-    emit_continue "make check failed. Fix the root cause and review .agent-hooks/state/logs/check.log."
+    emit_continue "make check に失敗しました。根本原因を修正し、.agent-hooks/state/logs/check.log の内容を確認してください。"
   fi
   exit 0
 fi
@@ -140,10 +140,10 @@ if run_and_log "build" "make build"; then
     PHASE="check_pending"
     CHECK_FINGERPRINT=""
     save_state
-    emit_continue "Rust-related changes changed during build. Run make check again."
+    emit_continue "ビルド中に Rust 関連の変更内容が変わりました。make check を再実行してください。"
   fi
 else
   PHASE="build_pending"
   save_state
-  emit_continue "make build failed. Fix the root cause and review .agent-hooks/state/logs/build.log."
+  emit_continue "make build に失敗しました。根本原因を修正し、.agent-hooks/state/logs/build.log の内容を確認してください。"
 fi
