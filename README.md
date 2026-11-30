@@ -24,7 +24,7 @@ Config
 
 ![sample5](./docs/screenshot-05.png)
 
-Stats 🆕
+Stats
 
 ![sample6](./docs/screenshot-06.png)
 
@@ -47,14 +47,13 @@ Stats 🆕
 cargo run
 ```
 
-## Build
+## Build and install and run
 
 Building from source requires Rust 1.100 or later. Development follows the latest stable Rust; the toolchain is not pinned.
 
 ```shell
-cargo build
-cargo build --release
 cargo install --path .
+~/.cargo/bin/rtyping
 ```
 
 ## Title Menu
