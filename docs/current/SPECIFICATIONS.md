@@ -228,7 +228,8 @@
 - `GEN-001`
   - `Local` 生成はサンプルテキストから空でない文字列を返す。
 - `GEN-002`
-  - Google の URL は `API URL` と `Model` から `:generateContent` 付きで組み立てる。
+  - Google は `API URL` に指定された Interactions API のエンドポイントに送信する。`Model` とプロンプトを本文に、`API Key` を `x-goog-api-key` ヘッダーに入れる。
+  - Google は応答の最後の `model_output` に含まれるテキストを順番に連結する。
 - `GEN-003`
   - Google と Groq は設定不足時に `io::Error` を返す。
 - `GEN-004`
@@ -236,7 +237,7 @@
 - `GEN-005`
   - Google と Groq のプロンプトは、リクエストごとに異なる variation seed と日常的な場面カテゴリを含める。
 - `GEN-006`
-  - Google と Groq の request body には、短すぎる出力を誘発する API 側の出力トークン上限を追加しない。
+  - Google は `generation_config` で `max_output_tokens` に `65536`、`thinking_level` に `medium` を指定する。Groq のリクエスト本文では出力トークン上限の指定を省略する。
 
 ## Test Entry Points
 
