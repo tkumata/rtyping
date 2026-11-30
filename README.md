@@ -24,7 +24,7 @@ Config
 
 ![sample5](./docs/screenshot-05.png)
 
-Stats 🆕
+Stats
 
 ![sample6](./docs/screenshot-06.png)
 
@@ -47,14 +47,13 @@ Stats 🆕
 cargo run
 ```
 
-## Build
+## Build and install and run
 
 Building from source requires Rust 1.100 or later. Development follows the latest stable Rust; the toolchain is not pinned.
 
 ```shell
-cargo build
-cargo build --release
 cargo install --path .
+~/.cargo/bin/rtyping
 ```
 
 ## Title Menu
@@ -173,16 +172,16 @@ Controls on the `Stats` screen:
 
 ### Google AI Studio
 
-- The final request URL is built as `API URL/` + `Model` + `:generateContent`
-- The API key is appended as the `key` query parameter
+- Set `API URL` to the full Interactions API endpoint. Update this field if it currently ends in `/models`.
+- `Model` is sent in the request body.
+- `API Key` is sent in the `x-goog-api-key` header.
 - The prompt includes a per-request variation seed so repeated starts do not send identical instructions
 
 Example:
 
 ```text
-API URL: https://generativelanguage.googleapis.com/v1beta/models
-Model: gemini-2.0-flash
-Final URL: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_API_KEY
+API URL: https://generativelanguage.googleapis.com/v1beta/interactions
+Model: models/gemini-3.8-flash
 ```
 
 ### Groq

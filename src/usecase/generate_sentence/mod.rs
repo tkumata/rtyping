@@ -54,11 +54,15 @@ fn target_character_count(text_scale: usize) -> io::Result<usize> {
 mod tests {
     #![expect(clippy::expect_used)]
     use super::*;
+    use serde_json::{Value, json};
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::time::Duration;
 
     #[test]
     fn google_request_error_does_not_display_the_api_key() {
         let config = ProviderConfig {
-            api_url: "ftp://127.0.0.1/models".into(),
+            api_url: "ftp://127.0.0.1/interactions".into(),
             api_key: "dummy-private-token".into(),
             model: "test".into(),
         };
@@ -87,17 +91,123 @@ mod tests {
     }
 
     #[test]
-    fn google_url_is_built_from_base_and_model() {
+    fn google_interactions_sends_prompt_and_uses_final_text() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
+        let address = listener.local_addr().expect("read mock server address");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept request");
+            let (request_line, headers, body) = read_google_request(&mut stream);
+
+            let response = json!({
+                "status": "completed",
+                "steps": [
+                    {"type": "thought"},
+                    {"type": "model_output", "content": [{"type": "text", "text": "Draft"}]},
+                    {"type": "model_output", "content": [
+                        {"type": "text", "text": "A quiet "},
+                        {"type": "image"},
+                        {"type": "text", "text": "day."}
+                    ]}
+                ]
+            });
+            let response = response.to_string();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
+                response.len()
+            )
+            .expect("send mock response");
+
+            assert_eq!(
+                request_line.trim_end(),
+                "POST /v1beta/interactions HTTP/1.1"
+            );
+            assert!(
+                headers
+                    .iter()
+                    .any(|line| line == "x-goog-api-key: test-key")
+            );
+            let input = body
+                .get("input")
+                .and_then(Value::as_str)
+                .expect("text prompt");
+            assert!(input.contains("20 characters"));
+            assert_eq!(
+                body,
+                json!({
+                    "model": "models/gemini-3.8-flash",
+                    "input": input,
+                    "generation_config": {
+                        "max_output_tokens": 65_536,
+                        "thinking_level": "medium"
+                    }
+                })
+            );
+        });
         let config = ProviderConfig {
-            api_url: "https://example.com/v1beta/models".into(),
-            api_key: "secret".into(),
-            model: "gemini-2.0-flash".into(),
+            api_url: format!("http://{address}/v1beta/interactions"),
+            api_key: "test-key".into(),
+            model: "models/gemini-3.8-flash".into(),
         };
 
-        assert_eq!(
-            providers::build_google_url(&config),
-            "https://example.com/v1beta/models/gemini-2.0-flash:generateContent"
-        );
+        let sentence = generate(4, GenerationSource::Google, Some(config))
+            .expect("generate with Interactions API");
+        server.join().expect("mock server assertions");
+        assert_eq!(sentence, "A quiet day.");
+    }
+
+    #[test]
+    fn google_interactions_does_not_follow_redirects() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
+        let address = listener.local_addr().expect("read mock server address");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept request");
+            read_google_request(&mut stream);
+            drop(listener);
+            write!(
+                stream,
+                "HTTP/1.1 307 Temporary Redirect\r\nLocation: http://{address}/redirected\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+            .expect("send mock redirect");
+        });
+        let config = ProviderConfig {
+            api_url: format!("http://{address}/v1beta/interactions"),
+            api_key: "test-key".into(),
+            model: "models/gemini-3.8-flash".into(),
+        };
+
+        let error = generate(4, GenerationSource::Google, Some(config))
+            .expect_err("Google redirects should return the original HTTP error");
+        server.join().expect("mock server response");
+        assert_eq!(error.to_string(), "Google AI Studio returned HTTP 307");
+    }
+
+    fn read_google_request(stream: &mut TcpStream) -> (String, Vec<String>, Value) {
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("set read timeout");
+        let mut reader = BufReader::new(stream);
+        let mut request_line = String::new();
+        reader
+            .read_line(&mut request_line)
+            .expect("read request line");
+        let headers: Vec<_> = reader
+            .by_ref()
+            .lines()
+            .map(|line| line.expect("read header").to_ascii_lowercase())
+            .take_while(|line| !line.is_empty())
+            .collect();
+        let length = headers
+            .iter()
+            .find_map(|line| line.strip_prefix("content-length: "))
+            .expect("content length header")
+            .parse()
+            .expect("parse content length");
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).expect("read request body");
+
+        let body = serde_json::from_slice(&body).expect("parse request body");
+        (request_line, headers, body)
     }
 
     #[test]
