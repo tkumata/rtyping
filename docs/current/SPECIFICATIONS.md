@@ -50,13 +50,15 @@
 ## Runtime
 
 - `RUN-001`
-  - タイトル画面では `Start Game`、`Practice Mode`、`Stats`、`Config` を常に上下キーで巡回選択できる。
+  - タイトルメニューは `Play with Local Generation`、`Play with GroqCloud Generation`、`Rhythm Mode`、`Practice Mode`、`Stats`、`Config` の順に中央寄せで表示する。
+  - 上下キーは表示中の項目を表示順に巡回する。
+  - 通常のタイトルメニューでは `q` または `Esc` で終了する。Help 表示中は `Esc` で Help を閉じる。ステータスメッセージ表示中は `q` または `Esc` でメッセージを閉じる。
 - `RUN-002`
-  - `Start Game` 選択時は `Local` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
+  - `Play with Local Generation` 選択時は `Local` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
 - `RUN-003`
   - `Practice Mode` 選択時は `Local` 生成かつタイムアウト無効で `Loading` に遷移し、生成完了で `Typing` に進む。
 - `RUN-005`
-  - `Start Game via GroqCloud` は Groq の `API URL`、`API Key`、`Model` がすべて空でない場合だけ表示し、選択時は `Groq` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
+  - `Play with GroqCloud Generation` は Groq の `API URL`、`API Key`、`Model` がすべて空でない場合だけ表示し、選択時は `Groq` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
 - `RUN-006`
   - `Stats` 選択時は保存済み履歴を表示するダイアログを開く。
 - `RUN-007`
@@ -76,7 +78,8 @@
 - `RUN-014`
   - `Typing` 中に `Esc` を押すと `Menu` に戻る。
 - `RUN-015`
-  - `Result` 画面は `Typed`、`Misses`、`Accuracy`、`Time`、`WPM` を表示する。
+  - 通常モードと Practice Mode の `Result` ブロックは、空行1行、`Typed`、`Misses`、`Accuracy`、`Time`、`WPM`、`Source`、空行1行の順に表示する。
+  - 全モードの `Result` 画面では、メニューへ戻る案内を枠線なしで表示する。`Enter` でタイトル画面に戻る。
 - `RUN-016`
   - `Typed` は `Backspace` で減らない総入力数 `total_typed_count` を表示する。
 - `RUN-017`
@@ -121,7 +124,7 @@
 - `RUN-036`
   - Practice Mode 完了時は `history.json` へ追記しない。
 - `RUN-037`
-  - Result 画面は保存済み履歴から自己ベスト WPM、平均 WPM、平均正確率、直近10回の WPM 推移、頻出ミス文字を表示する。
+  - Result 画面には今回の成績を表示する。保存済み履歴の統計は Stats 画面で表示する。
 - `RUN-038`
   - Stats 画面は保存済み履歴から自己ベスト WPM、平均 WPM、平均正確率、直近10回の WPM 推移、頻出ミス文字を成績ダッシュボードとして表示する。
 - `RUN-039`
@@ -149,9 +152,9 @@
   - Typing の `WPM Trend` は枠線なしで描画する。Result の `Final WPM Trend` は薄い黄色の枠線で描画する。
   - WPM グラフは緑系の線色で描画し、高値部分をオレンジで強調する。
 - `RUN-050`
-  - `Menu` 画面は `Start Game with Rhythm` を `Practice Mode` の後に表示する。
+  - `Menu` 画面は `Rhythm Mode` を `Practice Mode` の前に表示する。
 - `RUN-051`
-  - `Start Game with Rhythm` は `Local` 生成を使用し、GroqCloud の設定状態に依存しない。
+  - `Rhythm Mode` は `Local` 生成を使用し、GroqCloud の設定状態に依存しない。
 - `RUN-052`
   - `Config` 画面の Game Settings は `RhythmSpeed` を表示し、値は文字列として編集できる。
 - `RUN-053`
@@ -185,7 +188,7 @@
 - `RUN-066`
   - リズムモード中は入力 Miss と通過 Miss のどちらでも現在のコンボ数を 0 に戻す。
 - `RUN-067`
-  - リズムモード完了時の Result 画面は typed、correct、hit、ok、miss、accuracy を表示し、通常モードの WPM、生成元、Timed / Practice 表示とは分離する。
+  - リズムモード完了時の Result 画面は typed、correct、hit、ok、miss、accuracy を表示する。
 - `RUN-068`
   - `Menu` 画面の描画テストは、表示中メニュー項目、選択マーカー、操作ヒントが `ratatui` のテスト用バッファに含まれることを確認する。
 - `RUN-069`
@@ -272,7 +275,7 @@
   - Config 画面の左右キーが入力位置を範囲内で移動すること
   - Config 画面の Backspace がカーソル直前の文字を削除すること
   - Config 画面の API key 欄が同長マスク表示でカーソル座標を算出すること
-  - `Menu` 画面に `Start Game with Rhythm` が表示されること
+  - `Menu` 画面に `Rhythm Mode` が表示されること
   - リズムモードが外部 API 設定なしで Local 生成から開始できること
   - `RhythmSpeed` が 1 から 5 の範囲に制限されること
   - リズムモードの表示文字列で空白が入力対象にならないこと

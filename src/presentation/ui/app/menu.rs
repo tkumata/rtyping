@@ -2,15 +2,16 @@ use super::{App, MenuItem};
 
 impl App {
     pub fn visible_menu_items(&self) -> Vec<MenuItem> {
-        let mut items = vec![
-            MenuItem::StartGame,
-            MenuItem::PracticeMode,
-            MenuItem::StartGameRhythm,
-        ];
+        let mut items = vec![MenuItem::StartGame];
         if self.config.groq.is_ready() {
             items.push(MenuItem::StartGameGroq);
         }
-        items.extend([MenuItem::Stats, MenuItem::Config]);
+        items.extend([
+            MenuItem::StartGameRhythm,
+            MenuItem::PracticeMode,
+            MenuItem::Stats,
+            MenuItem::Config,
+        ]);
         items
     }
 
@@ -70,8 +71,8 @@ mod tests {
             app.visible_menu_items(),
             vec![
                 MenuItem::StartGame,
-                MenuItem::PracticeMode,
                 MenuItem::StartGameRhythm,
+                MenuItem::PracticeMode,
                 MenuItem::Stats,
                 MenuItem::Config,
             ]
@@ -89,13 +90,19 @@ mod tests {
             app.visible_menu_items(),
             vec![
                 MenuItem::StartGame,
-                MenuItem::PracticeMode,
-                MenuItem::StartGameRhythm,
                 MenuItem::StartGameGroq,
+                MenuItem::StartGameRhythm,
+                MenuItem::PracticeMode,
                 MenuItem::Stats,
                 MenuItem::Config,
             ]
         );
+        app.move_menu_down();
+        assert_eq!(app.menu_selected(), MenuItem::StartGameGroq);
+        app.move_menu_down();
+        assert_eq!(app.menu_selected(), MenuItem::StartGameRhythm);
+        app.move_menu_up();
+        assert_eq!(app.menu_selected(), MenuItem::StartGameGroq);
     }
 
     #[test]
@@ -103,10 +110,10 @@ mod tests {
         let mut app = new_app();
 
         app.move_menu_down();
-        assert_eq!(app.menu_selected(), MenuItem::PracticeMode);
+        assert_eq!(app.menu_selected(), MenuItem::StartGameRhythm);
 
         app.move_menu_down();
-        assert_eq!(app.menu_selected(), MenuItem::StartGameRhythm);
+        assert_eq!(app.menu_selected(), MenuItem::PracticeMode);
 
         app.move_menu_down();
         assert_eq!(app.menu_selected(), MenuItem::Stats);

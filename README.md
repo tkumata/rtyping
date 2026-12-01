@@ -43,16 +43,17 @@ cargo install --path .
 ## Title Menu
 
 - Menu entries:
-  - `Start Game`
+  - `Play with Local Generation`
+  - `Play with GroqCloud Generation` (shown only when Groq `API URL`, `API Key`, and `Model` are all configured)
+  - `Rhythm Mode`
   - `Practice Mode`
-  - `Start Game with Rhythm`
-  - `Start Game via GroqCloud` (shown only when Groq `API URL`, `API Key`, and `Model` are all configured)
   - `Stats`
   - `Config`
 - `Up / Down`: move between the visible menu entries
 - `Enter`: confirm selection
 - `h`: open or close help
-- `Esc`: quit
+- `q`: quit from the title menu
+- `Esc`: quit or close help
 - `Ctrl+c`: quit
 - The selected entry is marked with `▶︎`
 
@@ -106,7 +107,7 @@ The WPM trend block uses a light yellow border while keeping the graph line colo
 
 ## Rhythm Mode
 
-`Start Game with Rhythm` starts a rhythm session with locally generated text.
+`Rhythm Mode` starts a rhythm session with locally generated text.
 
 Characters move from right to left. The typing position is the `^` mark at the third character from the left edge. Type a non-space character when it reaches that mark. Spaces are timing gaps only and are not typed. Non-space characters are placed with variable gaps, not at a fixed interval.
 
@@ -120,24 +121,18 @@ Rhythm results are separate from normal typing results and show typed, correct, 
 
 The `Result` screen shows the current session summary:
 
-- WPM
+- Typed characters
+- WPM and final WPM trend
 - Accuracy
 - Miss count
 - Elapsed input time
 - Generation source
-- Practice or timed mode
 
-For rhythm sessions, the `Result` screen shows rhythm-specific typed, correct, hit, ok, miss, and accuracy instead of WPM and timed-history metrics.
+For rhythm sessions, the `Result` screen shows typed, correct, hit, ok, miss, and accuracy.
 
 For timed sessions, the result is saved to `~/.config/rtyping/history.json`.
 
-The `Result` screen also shows saved timed-history stats:
-
-- Best WPM
-- Average WPM
-- Average accuracy
-- Recent 10-run WPM trend
-- Frequent missed characters, counted by the expected character
+Press `Enter` to return to the title screen.
 
 Select `Stats` in the title menu to open a bordered dialog with the saved Timed history:
 

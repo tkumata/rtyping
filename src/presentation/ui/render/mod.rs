@@ -1,6 +1,5 @@
 mod common;
 mod config_screen;
-mod history_summary;
 mod loading;
 mod menu;
 mod result;

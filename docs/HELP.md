@@ -4,10 +4,11 @@
 
 ### Title Screen
 
-- **Up / Down**: Select visible title menu entries. `Start Game with Rhythm` is always available. `Start Game via GroqCloud` appears only when the Groq settings are complete.
+- **Up / Down**: Select visible title menu entries. `Rhythm Mode` is always available. `Play with GroqCloud Generation` appears only when the Groq settings are complete.
 - **Enter**: Confirm selection
 - **h**: Show/Hide this help
 - **Up / Down**: Scroll help text (when visible)
+- **q**: Quit from the title menu
 - **Esc**: Quit (or close help)
 - **Ctrl+c**: Quit
 
@@ -38,7 +39,7 @@
 
 ### Result Screen
 
-- Review current result and saved Timed history summary
+- Review the current session result
 - **Enter**: Return to title screen
 
 ### Stats Dialog

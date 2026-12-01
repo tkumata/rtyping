@@ -220,6 +220,7 @@ impl App {
         self.practice_mode = practice_mode;
     }
 
+    #[cfg(test)]
     pub fn is_practice_mode(&self) -> bool {
         self.practice_mode
     }

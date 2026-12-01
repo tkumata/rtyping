@@ -71,6 +71,7 @@ pub(super) fn handle_menu_input(key: KeyEvent, app: &mut App, job: &mut Option<G
             }
         },
         KeyCode::Esc => app.quit(),
+        KeyCode::Char('q') if key.modifiers.is_empty() => app.quit(),
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => app.quit(),
         _ => {}
     }
@@ -139,6 +140,8 @@ mod tests {
         let mut job = None;
 
         app.move_menu_down();
+        app.move_menu_down();
+        app.move_menu_down();
         handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
 
         assert_eq!(app.generation_source(), GenerationSource::Local);
@@ -153,7 +156,6 @@ mod tests {
         let mut job = None;
 
         app.move_menu_down();
-        app.move_menu_down();
         handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
 
         assert_eq!(app.generation_source(), GenerationSource::Local);
@@ -167,8 +169,6 @@ mod tests {
         let mut app = test_app_with_provider_config();
         let mut job = None;
 
-        app.move_menu_down();
-        app.move_menu_down();
         app.move_menu_down();
         handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
 
@@ -198,9 +198,11 @@ mod tests {
 
         handle_menu_input(key(KeyCode::Char('h')), &mut app, &mut job);
         handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Char('q')), &mut app, &mut job);
 
         assert_eq!(app.state(), AppState::Menu);
         assert!(app.is_help_visible());
+        assert!(!app.is_quit_requested());
         assert!(job.is_none());
 
         handle_menu_input(key(KeyCode::Esc), &mut app, &mut job);
@@ -208,6 +210,34 @@ mod tests {
         assert_eq!(app.state(), AppState::Menu);
         assert!(!app.is_help_visible());
         assert!(!app.is_quit_requested());
+    }
+
+    #[test]
+    fn quit_keys_dismiss_status_before_quitting_from_title_menu() {
+        for code in [KeyCode::Char('q'), KeyCode::Esc] {
+            let mut app = test_app();
+            let mut job = None;
+            app.set_status_message("Generation failed");
+
+            handle_menu_input(key(code), &mut app, &mut job);
+            assert!(app.status_message().is_none());
+            assert!(!app.is_quit_requested());
+
+            handle_menu_input(key(code), &mut app, &mut job);
+            assert!(app.is_quit_requested());
+        }
+    }
+
+    #[test]
+    fn modified_q_does_not_quit_from_title_menu() {
+        let mut app = test_app();
+        let mut job = None;
+
+        for modifiers in [KeyModifiers::ALT, KeyModifiers::CONTROL] {
+            let modified_q = KeyEvent::new(KeyCode::Char('q'), modifiers);
+            handle_menu_input(modified_q, &mut app, &mut job);
+            assert!(!app.is_quit_requested());
+        }
     }
 
     #[test]
