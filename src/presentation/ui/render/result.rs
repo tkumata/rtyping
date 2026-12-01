@@ -1,6 +1,6 @@
 use ratatui::{
     Frame,
-    layout::{Alignment, Constraint, Direction, Layout, Rect},
+    layout::{Alignment, Constraint, Flex, Layout, Rect},
     style::{Color, Style},
     text::Line,
     widgets::{Block, Borders, Clear, Paragraph, Wrap},
@@ -22,8 +22,9 @@ pub fn render_result(frame: &mut Frame, app: &App) {
     let score = app.result_wpm();
     let accuracy = app.accuracy();
     let [metrics_area, graph_area, footer_area] =
-        split_result_area(area, app.status_message().is_some());
+        split_result_area(area, app.status_message().is_some(), 6);
     let lines = vec![
+        Line::from(""),
         Line::from(format!("Typed: {}", app.typed_count())),
         Line::from(format!("Misses: {}", app.incorrects())),
         Line::from(format!("Accuracy: {accuracy:.1}%")),
@@ -31,11 +32,6 @@ pub fn render_result(frame: &mut Frame, app: &App) {
         Line::from(format!("WPM: {score:.1}")),
         Line::from(format!("Source: {}", app.generation_source().label())),
         Line::from(""),
-        Line::from(if app.is_practice_mode() {
-            "Mode: Practice"
-        } else {
-            "Mode: Timed"
-        }),
     ];
     frame.render_widget(Clear, area);
     frame.render_widget(
@@ -77,7 +73,6 @@ fn render_rhythm_result(frame: &mut Frame, app: &App) {
                 Line::from("OK: 0"),
                 Line::from("Misses: 0"),
                 Line::from("Accuracy: 0.0%"),
-                Line::from("Mode: Rhythm"),
             ]
         },
         |stats| {
@@ -90,17 +85,10 @@ fn render_rhythm_result(frame: &mut Frame, app: &App) {
                 Line::from(format!("OK: {}", stats.ok)),
                 Line::from(format!("Misses: {}", stats.miss)),
                 Line::from(format!("Accuracy: {:.1}%", stats.accuracy)),
-                Line::from("Mode: Rhythm"),
             ]
         },
     );
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Min(10), Constraint::Length(3)])
-        .split(area);
-    let [metrics_area, footer_area] = &*chunks else {
-        return;
-    };
+    let [metrics_area, _, footer_area] = split_result_area(area, app.status_message().is_some(), 0);
 
     frame.render_widget(Clear, area);
     frame.render_widget(
@@ -112,9 +100,9 @@ fn render_rhythm_result(frame: &mut Frame, app: &App) {
                     .border_style(Style::default().fg(Color::Green)),
             )
             .alignment(Alignment::Center),
-        *metrics_area,
+        metrics_area,
     );
-    render_footer(frame, *footer_area, app);
+    render_footer(frame, footer_area, app);
 }
 
 fn render_footer(frame: &mut Frame, area: Rect, app: &App) {
@@ -127,34 +115,31 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(footer.alignment(Alignment::Center), area);
 }
 
-fn split_result_area(area: Rect, show_status: bool) -> [Rect; 3] {
-    let graph_height = if area.height >= 18 { 6 } else { 0 };
+fn split_result_area(area: Rect, show_status: bool, graph_height: u16) -> [Rect; 3] {
+    const METRICS_HEIGHT: u16 = 10;
+
     let footer_height = if show_status {
         area.height.min(3)
     } else {
-        u16::from(area.height >= 11)
+        u16::from(area.height > METRICS_HEIGHT)
     };
-    let metrics_height = if show_status {
-        area.height
-            .saturating_sub(graph_height + footer_height)
-            .min(10)
+    let metrics_height = area
+        .height
+        .saturating_sub(footer_height)
+        .min(METRICS_HEIGHT);
+    let graph_height = if area.height < METRICS_HEIGHT + graph_height + footer_height {
+        0
     } else {
-        10
+        graph_height
     };
-    let constraints = [
-        Constraint::Min(metrics_height),
+
+    Layout::vertical([
+        Constraint::Length(metrics_height),
         Constraint::Length(graph_height),
         Constraint::Length(footer_height),
-    ];
-
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints(constraints)
-        .split(area);
-    let [metrics_area, graph_area, footer_area] = &*chunks else {
-        return [area, area, area];
-    };
-    [*metrics_area, *graph_area, *footer_area]
+    ])
+    .flex(Flex::Center)
+    .areas(area)
 }
 
 #[cfg(test)]
@@ -183,9 +168,9 @@ mod tests {
     #[test]
     fn split_result_area_reserves_graph_and_footer_when_height_allows() {
         let [metrics_area, graph_area, footer_area] =
-            split_result_area(Rect::new(0, 0, 60, 20), false);
+            split_result_area(Rect::new(0, 0, 60, 20), false, 6);
 
-        assert!(metrics_area.height >= 10);
+        assert_eq!(metrics_area.height, 10);
         assert_eq!(graph_area.height, 6);
         assert_eq!(footer_area.height, 1);
         assert_eq!(graph_area.y, metrics_area.y + metrics_area.height);
@@ -207,17 +192,18 @@ mod tests {
             .map(|row| row.iter().map(Cell::symbol).collect())
             .collect();
 
-        assert!(
-            !rows
-                .iter()
-                .any(|row| row.contains("Typing Finished") || row.contains("History"))
-        );
-        assert!(
-            rows.windows(3)
-                .any(|rows| matches!(rows, [source, blank, mode]
-            if source.contains("Source: Local") && blank.trim().trim_matches('│').trim().is_empty()
-                && mode.contains("Mode: Timed")))
-        );
+        assert!(!rows.iter().any(|row| row.contains("Typing Finished")
+            || row.contains("History")
+            || row.contains("Mode:")));
+        assert!(rows.windows(10).any(|rows| matches!(rows,
+            [top, before_typed, typed, _, _, _, _, source, after_source, bottom]
+            if top.contains("┌ Result ")
+                && before_typed.trim().trim_matches('│').trim().is_empty()
+                && typed.contains("Typed: 0")
+                && source.contains("Source: Local")
+                && after_source.trim().trim_matches('│').trim().is_empty()
+                && bottom.trim_start().starts_with('└')
+        )));
         assert!(rows.iter().any(|row| row.contains("Final WPM Trend")));
         assert!(
             rows.iter()
@@ -226,9 +212,30 @@ mod tests {
     }
 
     #[test]
+    fn rhythm_result_shows_metrics_without_mode() {
+        let Ok(mut terminal) = Terminal::new(TestBackend::new(80, 24));
+        let mut app = App::new(AppConfig::default());
+        app.prepare_rhythm_game("a");
+        app.start_rhythm_typing();
+        app.finish_typing();
+
+        let Ok(_) = terminal.draw(|frame| render_result(frame, &app));
+        let output: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(Cell::symbol)
+            .collect();
+        assert!(output.contains("Accuracy: 0.0%"));
+        assert!(!output.contains("Mode:"));
+        assert!(output.contains("Press Enter to return to menu"));
+    }
+
+    #[test]
     fn split_result_area_hides_graph_when_height_is_small() {
         let [metrics_area, graph_area, footer_area] =
-            split_result_area(Rect::new(0, 0, 60, 10), false);
+            split_result_area(Rect::new(0, 0, 60, 10), false, 6);
 
         assert_eq!(metrics_area.height, 10);
         assert_eq!(graph_area.height, 0);

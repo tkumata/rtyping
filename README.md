@@ -127,7 +127,6 @@ The `Result` screen shows the current session summary:
 - Miss count
 - Elapsed input time
 - Generation source
-- Practice or timed mode
 
 For rhythm sessions, the `Result` screen shows typed, correct, hit, ok, miss, and accuracy.
 

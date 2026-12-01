@@ -78,7 +78,7 @@
 - `RUN-014`
   - `Typing` 中に `Esc` を押すと `Menu` に戻る。
 - `RUN-015`
-  - 通常モードと Practice Mode の `Result` ブロックは `Typed`、`Misses`、`Accuracy`、`Time`、`WPM`、`Source`、空行1行、`Mode` の順に表示する。
+  - 通常モードと Practice Mode の `Result` ブロックは、空行1行、`Typed`、`Misses`、`Accuracy`、`Time`、`WPM`、`Source`、空行1行の順に表示する。
   - 全モードの `Result` 画面では、メニューへ戻る案内を枠線なしで表示する。`Enter` でタイトル画面に戻る。
 - `RUN-016`
   - `Typed` は `Backspace` で減らない総入力数 `total_typed_count` を表示する。
@@ -188,7 +188,7 @@
 - `RUN-066`
   - リズムモード中は入力 Miss と通過 Miss のどちらでも現在のコンボ数を 0 に戻す。
 - `RUN-067`
-  - リズムモード完了時の Result 画面は typed、correct、hit、ok、miss、accuracy を表示し、通常モードの WPM、生成元、Timed / Practice 表示とは分離する。
+  - リズムモード完了時の Result 画面は typed、correct、hit、ok、miss、accuracy を表示する。
 - `RUN-068`
   - `Menu` 画面の描画テストは、表示中メニュー項目、選択マーカー、操作ヒントが `ratatui` のテスト用バッファに含まれることを確認する。
 - `RUN-069`
