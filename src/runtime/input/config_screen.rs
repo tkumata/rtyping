@@ -50,7 +50,7 @@ mod tests {
         app.edit_config_char('x');
         handle_config_input(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE), &mut app);
         app.open_config();
-        assert_eq!(app.config_draft().google.api_url, "");
+        assert_eq!(app.config_draft().groq.api_url, "");
     }
 
     #[test]

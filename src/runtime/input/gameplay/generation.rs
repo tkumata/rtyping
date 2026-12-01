@@ -61,7 +61,6 @@ pub(in crate::runtime::input) fn provider_config_for_source(
 ) -> Option<ProviderConfig> {
     match source {
         GenerationSource::Local => None,
-        GenerationSource::Google => Some(config.google.clone()),
         GenerationSource::Groq => Some(config.groq.clone()),
     }
 }
@@ -77,11 +76,6 @@ mod tests {
 
     fn app_config() -> AppConfig {
         AppConfig {
-            google: ProviderConfig {
-                api_url: "https://google.example".into(),
-                api_key: "google-secret".into(),
-                model: "google-model".into(),
-            },
             groq: ProviderConfig {
                 api_url: "https://groq.example".into(),
                 api_key: "groq-secret".into(),
@@ -96,15 +90,6 @@ mod tests {
         assert_eq!(
             provider_config_for_source(GenerationSource::Local, &app_config()),
             None
-        );
-    }
-
-    #[test]
-    fn provider_config_for_google_generation_uses_google_config() {
-        let config = app_config();
-        assert_eq!(
-            provider_config_for_source(GenerationSource::Google, &config),
-            Some(config.google)
         );
     }
 

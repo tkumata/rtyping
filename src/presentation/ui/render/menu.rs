@@ -104,7 +104,6 @@ fn menu_label(item: MenuItem) -> &'static str {
         MenuItem::StartGame => "Start Game",
         MenuItem::PracticeMode => "Practice Mode",
         MenuItem::StartGameRhythm => "Start Game with Rhythm",
-        MenuItem::StartGameGoogle => "Start Game via Google AI Studio",
         MenuItem::StartGameGroq => "Start Game via GroqCloud",
         MenuItem::Stats => "Stats",
         MenuItem::Config => "Config",
@@ -179,12 +178,16 @@ mod tests {
     }
 
     #[test]
-    fn menu_render_hides_incomplete_provider_entries() {
-        let app = App::new(AppConfig::default());
+    fn menu_render_shows_only_configured_groq_provider() {
+        let mut config = AppConfig::default();
+        assert!(!render_to_text(&App::new(config.clone())).contains("Start Game via GroqCloud"));
+        config.groq.api_url = "https://groq.example".into();
+        config.groq.api_key = "test-key".into();
+        config.groq.model = "test-model".into();
 
-        let text = render_to_text(&app);
+        let text = render_to_text(&App::new(config));
 
         assert!(!text.contains("Start Game via Google AI Studio"));
-        assert!(!text.contains("Start Game via GroqCloud"));
+        assert!(text.contains("Start Game via GroqCloud"));
     }
 }

@@ -18,21 +18,12 @@ pub fn render_config(frame: &mut Frame, app: &App) {
         .constraints([
             Constraint::Length(3),
             Constraint::Length(7),
-            Constraint::Length(7),
             Constraint::Length(11),
             Constraint::Length(3),
             Constraint::Min(0),
         ])
         .split(area);
-    let [
-        header_area,
-        google_area,
-        groq_area,
-        game_area,
-        footer_area,
-        _,
-    ] = &*chunks
-    else {
+    let [header_area, groq_area, game_area, footer_area, _] = &*chunks else {
         return;
     };
 
@@ -44,35 +35,9 @@ pub fn render_config(frame: &mut Frame, app: &App) {
     .wrap(Wrap { trim: true });
     frame.render_widget(header, *header_area);
 
-    let google_cursor_position = render_provider_block(
-        frame,
-        *google_area,
-        "Google AI Studio",
-        [
-            (
-                ConfigField::GoogleApiUrl,
-                "API URL",
-                &app.config_draft().google.api_url,
-            ),
-            (
-                ConfigField::GoogleApiKey,
-                "API Key",
-                &app.config_draft().google.api_key,
-            ),
-            (
-                ConfigField::GoogleModel,
-                "Model",
-                &app.config_draft().google.model,
-            ),
-        ],
-        app.config_field(),
-        app.config_cursor_index(),
-    );
-
-    let groq_cursor_position = render_provider_block(
+    let groq_cursor_position = render_groq_block(
         frame,
         *groq_area,
-        "Groq",
         [
             (
                 ConfigField::GroqApiUrl,
@@ -95,9 +60,7 @@ pub fn render_config(frame: &mut Frame, app: &App) {
     );
 
     let game_cursor_position = render_game_settings_block(frame, *game_area, app);
-    let cursor_position = google_cursor_position
-        .or(groq_cursor_position)
-        .or(game_cursor_position);
+    let cursor_position = groq_cursor_position.or(game_cursor_position);
 
     let footer_text = app.status_message().unwrap_or(
         "Up/Down: focus  Left/Right: cursor  Backspace: delete before cursor  Enter: save",
@@ -188,10 +151,9 @@ fn render_game_settings_block(frame: &mut Frame, area: Rect, app: &App) -> Optio
     )
 }
 
-fn render_provider_block(
+fn render_groq_block(
     frame: &mut Frame,
     area: Rect,
-    title: &str,
     fields: [(ConfigField, &str, &String); 3],
     focused: ConfigField,
     cursor_index: usize,
@@ -230,7 +192,7 @@ fn render_provider_block(
     let block = Paragraph::new(lines).block(
         Block::default()
             .borders(Borders::ALL)
-            .title(format!(" {title} "))
+            .title(" Groq ")
             .border_style(Style::default().fg(Color::Blue)),
     );
     frame.render_widget(block, area);
@@ -271,7 +233,7 @@ fn config_cursor_position<V: AsRef<str>>(
 }
 
 fn masked_config_value(field: ConfigField, value: &str) -> std::borrow::Cow<'_, str> {
-    if matches!(field, ConfigField::GoogleApiKey | ConfigField::GroqApiKey) {
+    if field == ConfigField::GroqApiKey {
         "*".repeat(value.chars().count()).into()
     } else {
         value.into()
@@ -308,24 +270,51 @@ fn visible_config_value(value: &str, width: u16, cursor_index: usize) -> (&str, 
 
 #[cfg(test)]
 mod tests {
-    use super::{ConfigField, PROVIDER_LABEL_WIDTH, config_cursor_position, visible_config_value};
+    use super::{
+        App, ConfigField, PROVIDER_LABEL_WIDTH, config_cursor_position, render_config,
+        visible_config_value,
+    };
+    use crate::domain::config::AppConfig;
     use ratatui::layout::{Position, Rect};
+    use ratatui::{Terminal, backend::TestBackend};
+
+    #[test]
+    fn config_renders_groq_and_game_settings_and_masks_api_key() {
+        let mut config = AppConfig::default();
+        config.groq.api_key = "secret".into();
+        let mut app = App::new(config);
+        app.open_config();
+        app.move_config_down();
+        let mut terminal = Terminal::new(TestBackend::new(100, 34)).expect("create test terminal");
+        terminal
+            .draw(|frame| render_config(frame, &app))
+            .expect("draw config");
+        let text: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(ratatui::buffer::Cell::symbol)
+            .collect();
+
+        assert!(text.contains(" Groq "));
+        assert!(text.contains(" Game Settings "));
+        assert!(!text.contains("Google AI Studio"));
+        assert!(text.contains("API Key: ******"));
+        assert!(!text.contains("secret"));
+    }
 
     #[test]
     fn config_cursor_position_points_to_provider_value_end() {
         let fields = [
-            (
-                ConfigField::GoogleApiUrl,
-                "API URL",
-                String::from("https://"),
-            ),
-            (ConfigField::GoogleApiKey, "API Key", String::from("secret")),
-            (ConfigField::GoogleModel, "Model", String::from("gemini")),
+            (ConfigField::GroqApiUrl, "API URL", String::from("https://")),
+            (ConfigField::GroqApiKey, "API Key", String::from("secret")),
+            (ConfigField::GroqModel, "Model", String::from("llama")),
         ];
 
         let cursor = config_cursor_position(
             Rect::new(2, 4, 40, 10),
-            ConfigField::GoogleApiKey,
+            ConfigField::GroqApiKey,
             &fields,
             10,
             3,
@@ -365,11 +354,11 @@ mod tests {
 
     #[test]
     fn config_cursor_position_clamps_to_value_end() {
-        let fields = [(ConfigField::GoogleApiKey, "API Key", String::from("secret"))];
+        let fields = [(ConfigField::GroqApiKey, "API Key", String::from("secret"))];
 
         let cursor = config_cursor_position(
             Rect::new(2, 4, 40, 10),
-            ConfigField::GoogleApiKey,
+            ConfigField::GroqApiKey,
             &fields,
             10,
             99,
@@ -381,11 +370,11 @@ mod tests {
     #[test]
     fn long_config_value_scrolls_to_keep_the_cursor_inside_the_field() {
         assert_eq!(visible_config_value("12345678", 4, 6), ("45678", 3));
-        let fields = [(ConfigField::GoogleApiKey, "API Key", "12345678")];
+        let fields = [(ConfigField::GroqApiKey, "API Key", "12345678")];
         assert_eq!(
             config_cursor_position(
                 Rect::new(0, 0, 16, 7),
-                ConfigField::GoogleApiKey,
+                ConfigField::GroqApiKey,
                 &fields,
                 PROVIDER_LABEL_WIDTH,
                 6,

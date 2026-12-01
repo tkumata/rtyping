@@ -68,7 +68,6 @@ impl Default for StoredGameSettings {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct StoredAppConfig {
-    google: StoredProviderConfig,
     groq: StoredProviderConfig,
     #[serde(default)]
     game: StoredGameSettings,
@@ -93,16 +92,6 @@ pub(super) fn load_config_from_paths(
     let mut warnings = Vec::new();
     let keys = read_candidate_keys(key_path, &stored, &mut warnings)?;
 
-    let google = restore_provider_config(
-        &stored.google,
-        &keys,
-        ProviderRestoreSpec {
-            current_aad_label: "google",
-            legacy_aad_label: "Google",
-            provider_name: "Google",
-        },
-        &mut warnings,
-    );
     let groq = restore_provider_config(
         &stored.groq,
         &keys,
@@ -123,7 +112,7 @@ pub(super) fn load_config_from_paths(
     };
     warnings.extend(game.repair());
     Ok(ConfigLoadReport {
-        config: AppConfig { google, groq, game },
+        config: AppConfig { groq, game },
         warnings,
     })
 }
@@ -146,7 +135,6 @@ pub(super) fn save_config_to_paths(
     let _lock = lock(config_path)?;
     let key = ensure_key(key_path)?;
     let stored = StoredAppConfig {
-        google: store_provider_config(&config.google, &key, "google")?,
         groq: store_provider_config(&config.groq, &key, "groq")?,
         game: StoredGameSettings {
             timeout: config.game.timeout.clone(),
@@ -163,7 +151,7 @@ pub(super) fn save_config_to_paths(
 }
 
 fn has_encrypted_values(config: &StoredAppConfig) -> bool {
-    !config.google.api_key_ciphertext.is_empty() || !config.groq.api_key_ciphertext.is_empty()
+    !config.groq.api_key_ciphertext.is_empty()
 }
 
 fn read_candidate_keys(
@@ -273,17 +261,10 @@ pub(super) mod test_support {
     use super::StoredProviderConfig;
     use crate::config::crypto::{encrypt_value, ensure_key, xor_with_keystream};
 
-    pub(crate) fn write_legacy_aad_config(config_path: &Path, key_path: &Path) -> (String, String) {
+    pub(crate) fn write_legacy_aad_config(config_path: &Path, key_path: &Path) {
         let key = ensure_key(key_path).expect("key should be created");
-        let google_cipher = encrypt_value("google-secret", &key, "Google").expect("encrypt");
         let groq_cipher = encrypt_value("groq-secret", &key, "Groq").expect("encrypt");
         let stored = StoredAppConfig {
-            google: StoredProviderConfig {
-                api_url: "https://example.com/google".into(),
-                api_key_ciphertext: google_cipher.0,
-                api_key_nonce: google_cipher.1,
-                model: "gemini".into(),
-            },
             groq: StoredProviderConfig {
                 api_url: "https://example.com/groq".into(),
                 api_key_ciphertext: groq_cipher.0,
@@ -294,20 +275,12 @@ pub(super) mod test_support {
         };
         let body = serde_json::to_string_pretty(&stored).expect("json should serialize");
         fs::write(config_path, body).expect("config should be written");
-        ("google-secret".into(), "groq-secret".into())
     }
 
-    pub(crate) fn write_legacy_xor_config(config_path: &Path, key_path: &Path) -> (String, String) {
+    pub(crate) fn write_legacy_xor_config(config_path: &Path, key_path: &Path) {
         let key = ensure_key(key_path).expect("key should be created");
-        let google_cipher = legacy_encrypt_value("google-secret", &key);
         let groq_cipher = legacy_encrypt_value("groq-secret", &key);
         let stored = StoredAppConfig {
-            google: StoredProviderConfig {
-                api_url: "https://example.com/google".into(),
-                api_key_ciphertext: google_cipher.0,
-                api_key_nonce: google_cipher.1,
-                model: "gemini".into(),
-            },
             groq: StoredProviderConfig {
                 api_url: "https://example.com/groq".into(),
                 api_key_ciphertext: groq_cipher.0,
@@ -318,7 +291,6 @@ pub(super) mod test_support {
         };
         let body = serde_json::to_string_pretty(&stored).expect("json should serialize");
         fs::write(config_path, body).expect("config should be written");
-        ("google-secret".into(), "groq-secret".into())
     }
 
     fn legacy_encrypt_value(value: &str, key: &[u8]) -> (String, String) {

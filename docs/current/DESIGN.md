@@ -28,15 +28,15 @@
   - TUI の状態、タイピングセッション、WPM 履歴、設定の下書き、入力カーソル、履歴統計を保持する。
   - WPM 履歴には、入力操作の有無を判定するための進行状態も持たせる。
 - `src/presentation/ui/app/menu.rs`
-  - 現在の設定からタイトル画面で表示可能なメニュー項目を組み立てる。Google AI Studio と GroqCloud の開始項目は、各プロバイダの `API URL`、`API Key`、`Model` がすべて空でない場合だけ含める。
+  - 現在の設定からタイトル画面で表示可能なメニュー項目を組み立てる。GroqCloud の開始項目は、Groq の `API URL`、`API Key`、`Model` がすべて空でない場合だけ含める。
 - `src/presentation/ui/render/mod.rs`
   - 画面描画の入口を束ねる。
 - `src/presentation/ui/render/menu.rs`
   - Menu 画面を描画する。`Practice Mode` と `Stats` を含むタイトルメニューを描画し、外部プロバイダの開始項目は `App` が返す表示可能リストに従う。
   - 描画テストでは `ratatui::backend::TestBackend` を使い、選択マーカー、常設メニュー項目、操作ヒントがバッファに含まれることを確認する。
 - `src/presentation/ui/render/config_screen.rs`
-  - Config 画面を描画する。Provider セクション（Google / Groq）と Game Settings セクションを表示し、現在の Config 入力カーソル位置に端末カーソルを置く。
-  - 青い枠線は設定の3ブロックに使う。値は1行で描画し、幅が足りない場合は選択中の値を横にずらしてカーソルをブロック内に表示する。
+  - Config 画面を描画する。`Groq` セクションと `Game Settings` セクションを表示し、現在の Config 入力カーソル位置に端末カーソルを置く。
+  - 青い枠線は設定の2ブロックに使う。値は1行で描画し、幅が足りない場合は選択中の値を横にずらしてカーソルをブロック内に表示する。
 - `src/presentation/ui/render/loading.rs`
   - Loading 画面を描画する。
   - 描画テストでは生成元名と待機文言がバッファに含まれることを確認する。
@@ -112,7 +112,7 @@
 
 ## 外部 API 生成プロンプト
 
-- Google AI Studio と Groq は同じ `build_prompt` で生成したプロンプトを使う。
+- Groq は `build_prompt` で生成したプロンプトを使う。
 - `build_prompt` は目標文字数、variation seed、日常的な場面カテゴリを含める。
 - variation seed と場面カテゴリはリクエストごとに生成し、Config には保存しない。
 - API 側の出力トークン上限は追加せず、最終文字数は既存の正規化処理で制御する。
@@ -130,7 +130,7 @@
 ## 設定保存
 
 - 保存先は優先パスの `~/.config/rtyping/` 配下を使う。
-- `config.json` には URL、モデル、暗号化済み API key を保存する。
+- `config.json` の `groq` セクションに URL、モデル、暗号化済み API key を保存する。旧設定の `google` セクションは読み飛ばす。
 - `config.json` の `game` セクションにタイムアウト、テキスト量、周波数、サウンド設定、リズムモード速度を保存する。古い設定ファイルでリズムモード速度がない場合は既定値 2 を使う。
 - `config.key` は別ファイルで管理し、起動時は優先パスと互換パスの候補を順に試す。
 - 旧 AEAD ラベルと旧 XOR 形式の API key も復元対象に含める。

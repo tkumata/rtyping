@@ -9,7 +9,6 @@ use crate::domain::config::{GameSettings, ProviderConfig};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GenerationSource {
     Local,
-    Google,
     Groq,
 }
 
@@ -17,7 +16,6 @@ impl GenerationSource {
     pub fn label(self) -> &'static str {
         match self {
             Self::Local => "Local",
-            Self::Google => "Google AI Studio",
             Self::Groq => "Groq",
         }
     }
@@ -31,9 +29,6 @@ pub fn generate(
     let target_chars = target_character_count(text_scale)?;
     let sentence = match source {
         GenerationSource::Local => local::generate_local_sentence(target_chars),
-        GenerationSource::Google => {
-            providers::generate_google_sentence(target_chars, provider_config)?
-        }
         GenerationSource::Groq => providers::generate_groq_sentence(target_chars, provider_config)?,
     };
 
@@ -60,19 +55,6 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn google_request_error_does_not_display_the_api_key() {
-        let config = ProviderConfig {
-            api_url: "ftp://127.0.0.1/interactions".into(),
-            api_key: "dummy-private-token".into(),
-            model: "test".into(),
-        };
-        let result = generate(4, GenerationSource::Google, Some(config));
-        assert!(
-            matches!(result, Err(err) if err.to_string().contains("Google request failed") && !err.to_string().contains("dummy-private-token"))
-        );
-    }
-
-    #[test]
     fn test_generate_sentence_success() {
         let sentence =
             generate(10, GenerationSource::Local, None).expect("local generation should succeed");
@@ -91,25 +73,13 @@ mod tests {
     }
 
     #[test]
-    fn google_interactions_sends_prompt_and_uses_final_text() {
+    fn groq_generation_sends_chat_request_and_uses_response_text() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
         let address = listener.local_addr().expect("read mock server address");
         let server = std::thread::spawn(move || {
             let (mut stream, _) = listener.accept().expect("accept request");
-            let (request_line, headers, body) = read_google_request(&mut stream);
-
-            let response = json!({
-                "status": "completed",
-                "steps": [
-                    {"type": "thought"},
-                    {"type": "model_output", "content": [{"type": "text", "text": "Draft"}]},
-                    {"type": "model_output", "content": [
-                        {"type": "text", "text": "A quiet "},
-                        {"type": "image"},
-                        {"type": "text", "text": "day."}
-                    ]}
-                ]
-            });
+            let (request_line, headers, body) = read_request(&mut stream);
+            let response = json!({"choices": [{"message": {"content": "A quiet day."}}]});
             let response = response.to_string();
             write!(
                 stream,
@@ -118,71 +88,35 @@ mod tests {
             )
             .expect("send mock response");
 
-            assert_eq!(
-                request_line.trim_end(),
-                "POST /v1beta/interactions HTTP/1.1"
-            );
+            assert_eq!(request_line.trim_end(), "POST /chat/completions HTTP/1.1");
             assert!(
                 headers
                     .iter()
-                    .any(|line| line == "x-goog-api-key: test-key")
+                    .any(|line| line == "authorization: bearer test-key")
             );
-            let input = body
-                .get("input")
+            let prompt = body
+                .pointer("/messages/0/content")
                 .and_then(Value::as_str)
                 .expect("text prompt");
-            assert!(input.contains("20 characters"));
+            assert!(prompt.contains("20 characters"));
             assert_eq!(
                 body,
-                json!({
-                    "model": "models/gemini-3.8-flash",
-                    "input": input,
-                    "generation_config": {
-                        "max_output_tokens": 65_536,
-                        "thinking_level": "medium"
-                    }
-                })
+                json!({"model": "test-model", "messages": [{"role": "user", "content": prompt}]})
             );
         });
         let config = ProviderConfig {
-            api_url: format!("http://{address}/v1beta/interactions"),
+            api_url: format!("http://{address}/chat/completions"),
             api_key: "test-key".into(),
-            model: "models/gemini-3.8-flash".into(),
+            model: "test-model".into(),
         };
 
-        let sentence = generate(4, GenerationSource::Google, Some(config))
-            .expect("generate with Interactions API");
+        let sentence =
+            generate(4, GenerationSource::Groq, Some(config)).expect("generate with Groq");
         server.join().expect("mock server assertions");
         assert_eq!(sentence, "A quiet day.");
     }
 
-    #[test]
-    fn google_interactions_does_not_follow_redirects() {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
-        let address = listener.local_addr().expect("read mock server address");
-        let server = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().expect("accept request");
-            read_google_request(&mut stream);
-            drop(listener);
-            write!(
-                stream,
-                "HTTP/1.1 307 Temporary Redirect\r\nLocation: http://{address}/redirected\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-            )
-            .expect("send mock redirect");
-        });
-        let config = ProviderConfig {
-            api_url: format!("http://{address}/v1beta/interactions"),
-            api_key: "test-key".into(),
-            model: "models/gemini-3.8-flash".into(),
-        };
-
-        let error = generate(4, GenerationSource::Google, Some(config))
-            .expect_err("Google redirects should return the original HTTP error");
-        server.join().expect("mock server response");
-        assert_eq!(error.to_string(), "Google AI Studio returned HTTP 307");
-    }
-
-    fn read_google_request(stream: &mut TcpStream) -> (String, Vec<String>, Value) {
+    fn read_request(stream: &mut TcpStream) -> (String, Vec<String>, Value) {
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .expect("set read timeout");
@@ -220,7 +154,6 @@ mod tests {
         assert!(prompt.contains("library visit"));
         assert!(prompt.contains("fresh topic"));
         assert!(prompt.contains("ASCII"));
-        assert!(!prompt.contains("maxOutputTokens"));
         assert!(!prompt.contains("max_completion_tokens"));
     }
 
@@ -230,25 +163,6 @@ mod tests {
         let second = providers::build_prompt(120);
 
         assert_ne!(first, second);
-    }
-
-    #[test]
-    fn google_generation_requires_complete_config() {
-        let err =
-            generate(10, GenerationSource::Google, None).expect_err("config should be required");
-        assert!(err.to_string().contains("Google config is missing"));
-
-        let incomplete = ProviderConfig {
-            api_url: "https://example.com".into(),
-            api_key: String::new(),
-            model: "gemini".into(),
-        };
-        let err = generate(10, GenerationSource::Google, Some(incomplete))
-            .expect_err("incomplete config should fail");
-        assert!(
-            err.to_string()
-                .contains("Google AI Studio config is incomplete")
-        );
     }
 
     #[test]

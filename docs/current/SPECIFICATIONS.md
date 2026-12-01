@@ -3,7 +3,7 @@
 ## Config
 
 - `CFG-001`
-  - 保存時に `config.json` へ URL、モデル、暗号化済み API key を書き込む。
+  - 保存時に `config.json` の `groq` セクションへ URL、モデル、暗号化済み API key を書き込む。
 - `CFG-002`
   - API key の平文は `config.json` に残さない。
 - `CFG-003`
@@ -40,8 +40,12 @@
   - `Timeout` は 0 から 2,147,483,647 までの整数、`TextScale` は 0 から 1,000 までの整数、`RhythmSpeed` は 1 から 5 までの整数、`Freq` は正の有限数とする。不正な値は保存時に項目名を表示して拒否する。
   - 起動時の不正値は警告し、該当項目だけを既定値に戻す。数値として読める範囲外の `RhythmSpeed` は 1 から 5 に丸める。
 - `CFG-019`
-  - Config 画面では `Google AI Studio`、`Groq`、`Game Settings` の3ブロックだけを青い枠線で囲む。
+  - Config 画面では `Groq` と `Game Settings` の2ブロックだけを青い枠線で囲む。
+  - Config を開いたときは Groq の `API URL` にフォーカスを置く。
   - 各ブロックの上枠に見出しを表示する。設定項目の間に1行空け、最後の設定項目の直後に下枠を表示する。
+- `CFG-020`
+  - 旧 `config.json` の `google` を無視し、`groq` と `game` を読み込む。
+  - 起動時の設定読み込みはファイルを書き換えない。次回の Config 保存時は `google` を出力しない。
 
 ## Runtime
 
@@ -51,8 +55,6 @@
   - `Start Game` 選択時は `Local` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
 - `RUN-003`
   - `Practice Mode` 選択時は `Local` 生成かつタイムアウト無効で `Loading` に遷移し、生成完了で `Typing` に進む。
-- `RUN-004`
-  - `Start Game via Google AI Studio` は Google AI Studio の `API URL`、`API Key`、`Model` がすべて空でない場合だけ表示し、選択時は `Google AI Studio` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
 - `RUN-005`
   - `Start Game via GroqCloud` は Groq の `API URL`、`API Key`、`Model` がすべて空でない場合だけ表示し、選択時は `Groq` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
 - `RUN-006`
@@ -149,7 +151,7 @@
 - `RUN-050`
   - `Menu` 画面は `Start Game with Rhythm` を `Practice Mode` の後に表示する。
 - `RUN-051`
-  - `Start Game with Rhythm` は `Local` 生成を使用し、Google AI Studio または GroqCloud の設定状態に依存しない。
+  - `Start Game with Rhythm` は `Local` 生成を使用し、GroqCloud の設定状態に依存しない。
 - `RUN-052`
   - `Config` 画面の Game Settings は `RhythmSpeed` を表示し、値は文字列として編集できる。
 - `RUN-053`
@@ -222,22 +224,21 @@
   - 直近 WPM の横棒は、WPM を10で割り、四捨五入した個数の `■` (U+25A0) で表示する。表示幅を超える部分は切り詰める。
 - `HIS-007`
   - Stats 画面のミス文字横棒グラフは `frequent_mistakes` 内の最大 count を基準に相対的な長さを決める。
+- `HIS-008`
+  - Google AI Studio でプレイした過去の履歴も Stats に集計する。
 
 ## Sentence Generation
 
 - `GEN-001`
   - `Local` 生成はサンプルテキストから空でない文字列を返す。
-- `GEN-002`
-  - Google は `API URL` に指定された Interactions API のエンドポイントに送信する。`Model` とプロンプトを本文に、`API Key` を `x-goog-api-key` ヘッダーに入れる。
-  - Google は応答の最後の `model_output` に含まれるテキストを順番に連結する。
 - `GEN-003`
-  - Google と Groq は設定不足時に `io::Error` を返す。
+  - Groq は設定不足時に `io::Error` を返す。
 - `GEN-004`
   - 応答文字列は ASCII ベースへ正規化し、目標文字数で切り詰める。
 - `GEN-005`
-  - Google と Groq のプロンプトは、リクエストごとに異なる variation seed と日常的な場面カテゴリを含める。
+  - Groq のプロンプトは、リクエストごとに異なる variation seed と日常的な場面カテゴリを含める。
 - `GEN-006`
-  - Google は `generation_config` で `max_output_tokens` に `65536`、`thinking_level` に `medium` を指定する。Groq のリクエスト本文では出力トークン上限の指定を省略する。
+  - Groq のリクエスト本文では出力トークン上限の指定を省略する。
 
 ## Test Entry Points
 

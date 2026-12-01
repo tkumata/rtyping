@@ -15,7 +15,6 @@ pub fn render_loading(frame: &mut Frame, app: &App) {
     frame.render_widget(Clear, area);
     let provider = match app.generation_source() {
         crate::usecase::generate_sentence::GenerationSource::Local => "Local",
-        crate::usecase::generate_sentence::GenerationSource::Google => "Google AI Studio",
         crate::usecase::generate_sentence::GenerationSource::Groq => "Groq",
     };
     let text = vec![

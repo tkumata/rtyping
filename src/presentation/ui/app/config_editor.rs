@@ -78,9 +78,6 @@ impl App {
     fn selected_config_field_mut(&mut self) -> Option<&mut String> {
         let draft = self.config_draft.as_mut()?;
         Some(match self.config_field {
-            ConfigField::GoogleApiUrl => &mut draft.google.api_url,
-            ConfigField::GoogleApiKey => &mut draft.google.api_key,
-            ConfigField::GoogleModel => &mut draft.google.model,
             ConfigField::GroqApiUrl => &mut draft.groq.api_url,
             ConfigField::GroqApiKey => &mut draft.groq.api_key,
             ConfigField::GroqModel => &mut draft.groq.model,
@@ -95,9 +92,6 @@ impl App {
     fn selected_config_field(&self) -> &str {
         let draft = self.config_draft();
         match self.config_field {
-            ConfigField::GoogleApiUrl => &draft.google.api_url,
-            ConfigField::GoogleApiKey => &draft.google.api_key,
-            ConfigField::GoogleModel => &draft.google.model,
             ConfigField::GroqApiUrl => &draft.groq.api_url,
             ConfigField::GroqApiKey => &draft.groq.api_key,
             ConfigField::GroqModel => &draft.groq.model,
@@ -149,15 +143,10 @@ mod tests {
 
     fn app_config() -> AppConfig {
         AppConfig {
-            google: ProviderConfig {
+            groq: ProviderConfig {
                 api_url: "abc".into(),
                 api_key: "secret".into(),
-                model: "gemini".into(),
-            },
-            groq: ProviderConfig {
-                api_url: String::new(),
-                api_key: String::new(),
-                model: String::new(),
+                model: "llama".into(),
             },
             game: GameSettings::default(),
         }
@@ -170,7 +159,7 @@ mod tests {
         app.move_config_cursor_left();
         app.edit_config_char('X');
 
-        assert_eq!(app.config_draft().google.api_url, "abXc");
+        assert_eq!(app.config_draft().groq.api_url, "abXc");
         assert_eq!(app.config_cursor_index(), 3);
     }
 
@@ -181,7 +170,7 @@ mod tests {
         app.move_config_cursor_left();
         app.pop_config_char();
 
-        assert_eq!(app.config_draft().google.api_url, "ac");
+        assert_eq!(app.config_draft().groq.api_url, "ac");
         assert_eq!(app.config_cursor_index(), 1);
     }
 
@@ -207,17 +196,39 @@ mod tests {
 
         app.move_config_down();
 
-        assert_eq!(app.config_field(), ConfigField::GoogleApiKey);
+        assert_eq!(app.config_field(), ConfigField::GroqApiKey);
         assert_eq!(app.config_cursor_index(), 6);
+    }
+
+    #[test]
+    fn config_focus_cycles_from_groq_url_through_all_fields() {
+        let mut app = App::new(app_config());
+        app.open_config();
+        for field in [
+            ConfigField::GroqApiUrl,
+            ConfigField::GroqApiKey,
+            ConfigField::GroqModel,
+            ConfigField::GameTimeout,
+            ConfigField::GameTextScale,
+            ConfigField::GameRhythmSpeed,
+            ConfigField::GameFreq,
+            ConfigField::GameSoundEnabled,
+        ] {
+            assert_eq!(app.config_field(), field);
+            app.move_config_down();
+        }
+        assert_eq!(app.config_field(), ConfigField::GroqApiUrl);
+        app.move_config_down();
+        app.return_to_menu();
+        app.open_config();
+        assert_eq!(app.config_field(), ConfigField::GroqApiUrl);
     }
 
     #[test]
     fn sound_enabled_ignores_text_cursor_editing() {
         let mut app = App::new(app_config());
         app.open_config();
-        for _ in 0..10 {
-            app.move_config_down();
-        }
+        app.move_config_up();
 
         app.move_config_cursor_left();
         app.edit_config_char('x');

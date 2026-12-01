@@ -7,9 +7,9 @@
 ## 機能要件
 
 1. 起動時にタイトルメニューを表示し、`Start Game`、`Practice Mode`、`Stats`、`Config` を常に選択できること。
-2. 文字列生成元として `Local`、`Google AI Studio`、`Groq` をサポートすること。
+2. 文字列生成元として `Local` と `GroqCloud` をサポートすること。
 3. タイトルメニューからゲーム開始した場合は、選択した項目に対応する生成元とモードで文字列生成を開始できること。
-4. `Config` 画面では各プロバイダの `API URL`、`API key`、`Model` を編集できること。
+4. `Config` 画面では Groq の `API URL`、`API key`、`Model` を編集できること。
 5. `Config` 画面でゲーム設定（制限時間、テキスト量、音量周波数、サウンド有効化）を編集してファイル保存できること。
 6. `Config` 画面では現在フォーカスしている入力欄にカーソルを表示し、左右キーで入力位置を移動できること。
 7. 設定は起動時に読み込み、保存時は `API key` を平文で保存しないこと。
@@ -45,12 +45,11 @@
 37. `Config` 画面の文字入力は現在のカーソル位置へ挿入できること。
 38. `Config` 画面の `Backspace` は現在のカーソル直前の文字を削除できること。
 39. `Config` 画面の API key 欄は平文を表示せず、実文字数と同じ長さのマスクでカーソル位置を判別できること。
-40. Google AI Studio と Groq による外部 API 生成では、リクエストごとに異なる variation seed を含むプロンプトを送信できること。
+40. Groq による外部 API 生成では、リクエストごとに異なる variation seed を含むプロンプトを送信できること。
 41. 外部 API 生成の最終的な出題文は、既存の `TextScale` から算出した目標文字数を超えないこと。
 42. `Cargo.toml` の version 更新を起点に、GitHub Actions で自動リリースを実行できること。
 43. 自動リリースでは OS 別ビルド成果物を単一の GitHub Release に添付できること。
 44. 自動リリースでは GitHub 自動生成だけに依存せず、version、変更履歴、成果物一覧を含むリリースノートを作成できること。
-45. Google AI Studio の `API URL`、`API key`、`Model` がすべて空でない場合だけ、タイトルメニューに `Start Game via Google AI Studio` を表示できること。
 46. Groq の `API URL`、`API key`、`Model` がすべて空でない場合だけ、タイトルメニューに `Start Game via GroqCloud` を表示できること。
 47. 起動直後のタイトルメニューに `Start Game with Rhythm` を表示できること。
 48. `Start Game with Rhythm` は外部 API 設定に依存せず、既存の AI を利用しないローカル生成ロジックで出題文字列を準備できること。
@@ -70,9 +69,11 @@
 62. Stats 画面では直近10回の WPM を縦に並べ、各数値の右に横棒を表示すること。
 63. Stats 画面では頻出ミス文字を横棒グラフで表示できること。
 64. Stats 画面では履歴が存在しない場合、Timed セッション完了を促す空状態メッセージを表示できること。
-65. Config 画面では、Google AI Studio、Groq、Game Settings の3ブロックだけを青い枠線で囲むこと。
+65. Config 画面では、`Groq` と `Game Settings` の2ブロックだけを青い枠線で囲むこと。
 66. Stats 画面は外枠なしで表示すること。
 67. Typing の `Target Text` の枠線は端末の既定の前景色で表示すること。
+68. 旧設定から Groq とゲームの設定を復元できること。
+69. Google AI Studio でプレイした過去の履歴も Stats に集計できること。
 
 ## 非機能要件
 
