@@ -9,7 +9,6 @@ use ratatui::{
 use crate::presentation::ui::app::App;
 
 use super::common::centered_rect;
-use super::history_summary::history_summary_lines;
 use super::wpm_graph;
 
 pub fn render_result(frame: &mut Frame, app: &App) {
@@ -22,17 +21,16 @@ pub fn render_result(frame: &mut Frame, app: &App) {
     let elapsed = app.timer().max(1);
     let score = app.result_wpm();
     let accuracy = app.accuracy();
-    let [metrics_area, stats_area, graph_area, footer_area] =
+    let [metrics_area, graph_area, footer_area] =
         split_result_area(area, app.status_message().is_some());
     let lines = vec![
-        Line::from("Typing Finished"),
-        Line::from(""),
         Line::from(format!("Typed: {}", app.typed_count())),
         Line::from(format!("Misses: {}", app.incorrects())),
         Line::from(format!("Accuracy: {accuracy:.1}%")),
         Line::from(format!("Time: {elapsed} sec")),
         Line::from(format!("WPM: {score:.1}")),
         Line::from(format!("Source: {}", app.generation_source().label())),
+        Line::from(""),
         Line::from(if app.is_practice_mode() {
             "Mode: Practice"
         } else {
@@ -50,14 +48,6 @@ pub fn render_result(frame: &mut Frame, app: &App) {
             )
             .alignment(Alignment::Center),
         metrics_area,
-    );
-
-    let stats = app.history_stats();
-    frame.render_widget(
-        Paragraph::new(history_summary_lines(&stats))
-            .block(Block::default().borders(Borders::ALL).title(" History "))
-            .alignment(Alignment::Center),
-        stats_area,
     );
 
     wpm_graph::render_wpm_graph(
@@ -132,29 +122,27 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App) {
     let footer = if let Some(message) = app.status_message() {
         Paragraph::new(vec![Line::from(message), hint]).wrap(Wrap { trim: true })
     } else {
-        Paragraph::new(hint).block(Block::default().borders(Borders::ALL))
+        Paragraph::new(hint)
     };
     frame.render_widget(footer.alignment(Alignment::Center), area);
 }
 
-fn split_result_area(area: Rect, show_status: bool) -> [Rect; 4] {
-    let stats_height = if area.height >= 24 { 10 } else { 0 };
+fn split_result_area(area: Rect, show_status: bool) -> [Rect; 3] {
     let graph_height = if area.height >= 18 { 6 } else { 0 };
-    let footer_height = if show_status || area.height >= 12 {
+    let footer_height = if show_status {
         area.height.min(3)
     } else {
-        0
+        u16::from(area.height >= 11)
     };
     let metrics_height = if show_status {
         area.height
-            .saturating_sub(stats_height + graph_height + footer_height)
+            .saturating_sub(graph_height + footer_height)
             .min(10)
     } else {
         10
     };
     let constraints = [
         Constraint::Min(metrics_height),
-        Constraint::Length(stats_height),
         Constraint::Length(graph_height),
         Constraint::Length(footer_height),
     ];
@@ -163,70 +151,86 @@ fn split_result_area(area: Rect, show_status: bool) -> [Rect; 4] {
         .direction(Direction::Vertical)
         .constraints(constraints)
         .split(area);
-    let [metrics_area, stats_area, graph_area, footer_area] = &*chunks else {
-        return [area, area, area, area];
+    let [metrics_area, graph_area, footer_area] = &*chunks else {
+        return [area, area, area];
     };
-    [*metrics_area, *stats_area, *graph_area, *footer_area]
+    [*metrics_area, *graph_area, *footer_area]
 }
 
 #[cfg(test)]
 mod tests {
-    use super::split_result_area;
-    use ratatui::layout::Rect;
+    use super::{render_result, split_result_area};
+    use crate::domain::config::AppConfig;
+    use crate::presentation::ui::app::App;
+    use ratatui::{Terminal, backend::TestBackend, buffer::Cell, layout::Rect};
 
     #[test]
     fn save_error_is_visible_on_a_short_result_screen() {
-        use crate::domain::config::AppConfig;
-        use crate::presentation::ui::app::App;
-        use ratatui::{Terminal, backend::TestBackend};
-
         let Ok(mut terminal) = Terminal::new(TestBackend::new(80, 16));
         let mut app = App::new(AppConfig::default());
         app.set_status_message("Failed to save history: disk error");
-        let Ok(_) = terminal.draw(|frame| super::render_result(frame, &app));
+        let Ok(_) = terminal.draw(|frame| render_result(frame, &app));
         let output: String = terminal
             .backend()
             .buffer()
             .content()
             .iter()
-            .map(ratatui::buffer::Cell::symbol)
+            .map(Cell::symbol)
             .collect();
         assert!(output.contains("Failed to save history: disk error"));
     }
 
     #[test]
     fn split_result_area_reserves_graph_and_footer_when_height_allows() {
-        let [metrics_area, stats_area, graph_area, footer_area] =
+        let [metrics_area, graph_area, footer_area] =
             split_result_area(Rect::new(0, 0, 60, 20), false);
 
         assert!(metrics_area.height >= 10);
-        assert_eq!(stats_area.height, 0);
         assert_eq!(graph_area.height, 6);
-        assert_eq!(footer_area.height, 3);
+        assert_eq!(footer_area.height, 1);
         assert_eq!(graph_area.y, metrics_area.y + metrics_area.height);
         assert_eq!(footer_area.y, graph_area.y + graph_area.height);
     }
 
     #[test]
-    fn split_result_area_reserves_stats_when_height_allows() {
-        let [metrics_area, stats_area, graph_area, footer_area] =
-            split_result_area(Rect::new(0, 0, 60, 30), false);
+    fn standard_result_shows_current_session_and_unframed_hint() {
+        let Ok(mut terminal) = Terminal::new(TestBackend::new(80, 40));
+        let app = App::new(AppConfig::default());
+        let Ok(_) = terminal.draw(|frame| render_result(frame, &app));
+        let rows: Vec<String> = terminal
+            .backend()
+            .buffer()
+            .content()
+            .as_chunks::<80>()
+            .0
+            .iter()
+            .map(|row| row.iter().map(Cell::symbol).collect())
+            .collect();
 
-        assert!(metrics_area.height >= 10);
-        assert_eq!(stats_area.height, 10);
-        assert_eq!(graph_area.height, 6);
-        assert_eq!(footer_area.height, 3);
-        assert_eq!(stats_area.y, metrics_area.y + metrics_area.height);
-        assert_eq!(graph_area.y, stats_area.y + stats_area.height);
+        assert!(
+            !rows
+                .iter()
+                .any(|row| row.contains("Typing Finished") || row.contains("History"))
+        );
+        assert!(
+            rows.windows(3)
+                .any(|rows| matches!(rows, [source, blank, mode]
+            if source.contains("Source: Local") && blank.trim().trim_matches('│').trim().is_empty()
+                && mode.contains("Mode: Timed")))
+        );
+        assert!(rows.iter().any(|row| row.contains("Final WPM Trend")));
+        assert!(
+            rows.iter()
+                .any(|row| row.trim() == "Press Enter to return to menu")
+        );
     }
 
     #[test]
     fn split_result_area_hides_graph_when_height_is_small() {
-        let [metrics_area, stats_area, graph_area, footer_area] =
+        let [metrics_area, graph_area, footer_area] =
             split_result_area(Rect::new(0, 0, 60, 10), false);
 
         assert_eq!(metrics_area.height, 10);
-        assert_eq!(stats_area.height, 0);
         assert_eq!(graph_area.height, 0);
         assert_eq!(footer_area.height, 0);
     }
