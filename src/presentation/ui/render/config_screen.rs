@@ -137,8 +137,11 @@ fn render_game_settings_block(frame: &mut Frame, area: Rect, app: &App) -> Optio
     let block = Paragraph::new(lines).block(
         Block::default()
             .borders(Borders::ALL)
-            .title(" Game Settings ")
-            .border_style(Style::default().fg(Color::Blue)),
+            .title(Line::styled(
+                " Game Settings ",
+                Style::default().fg(Color::Blue),
+            ))
+            .border_style(Style::default().fg(Color::Reset)),
     );
     frame.render_widget(block, area);
 
@@ -192,8 +195,8 @@ fn render_groq_block(
     let block = Paragraph::new(lines).block(
         Block::default()
             .borders(Borders::ALL)
-            .title(" Groq ")
-            .border_style(Style::default().fg(Color::Blue)),
+            .title(Line::styled(" Groq ", Style::default().fg(Color::Blue)))
+            .border_style(Style::default().fg(Color::Reset)),
     );
     frame.render_widget(block, area);
 
@@ -271,7 +274,7 @@ fn visible_config_value(value: &str, width: u16, cursor_index: usize) -> (&str, 
 #[cfg(test)]
 mod tests {
     use super::{
-        App, ConfigField, PROVIDER_LABEL_WIDTH, config_cursor_position, render_config,
+        App, Color, ConfigField, PROVIDER_LABEL_WIDTH, config_cursor_position, render_config,
         visible_config_value,
     };
     use crate::domain::config::AppConfig;
@@ -289,9 +292,8 @@ mod tests {
         terminal
             .draw(|frame| render_config(frame, &app))
             .expect("draw config");
-        let text: String = terminal
-            .backend()
-            .buffer()
+        let buffer = terminal.backend().buffer();
+        let text: String = buffer
             .content()
             .iter()
             .map(ratatui::buffer::Cell::symbol)
@@ -302,6 +304,17 @@ mod tests {
         assert!(!text.contains("Google AI Studio"));
         assert!(text.contains("API Key: ******"));
         assert!(!text.contains("secret"));
+
+        for row in [3, 10] {
+            assert_eq!(
+                buffer.cell((0, row)).map(|cell| (cell.symbol(), cell.fg)),
+                Some(("┌", Color::Reset))
+            );
+            assert_eq!(
+                buffer.cell((2, row)).map(|cell| (cell.symbol(), cell.fg)),
+                Some(("G", Color::Blue))
+            );
+        }
     }
 
     #[test]

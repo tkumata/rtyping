@@ -12,13 +12,9 @@ Result
 
 ![sample4](./docs/screenshot-04.png)
 
-Stats
-
-![sample6](./docs/screenshot-06.png)
-
 ## Features
 
-- Terminal UI with title menu, config screen, typing screen, result screen, and stats screen
+- Terminal UI with title menu, config screen, typing screen, result screen, and Stats dialog
 - Real-time WPM, timer, typed character count, and miss count
 - Timed history dashboard with best WPM, average WPM, average accuracy, recent WPM trend, and frequent missed characters
 - Practice Mode and normal play with an optional time limit
@@ -143,15 +139,13 @@ The `Result` screen also shows saved timed-history stats:
 - Recent 10-run WPM trend
 - Frequent missed characters, counted by the expected character
 
-The `Stats` screen presents the same saved Timed history as a dashboard:
+Select `Stats` in the title menu to open a bordered dialog with the saved Timed history:
 
 - KPI row for Best WPM, Avg WPM, Avg Accuracy, and Runs
 - Recent 10-run WPM values with a mini graph
 - Frequent missed characters with horizontal bars
 
-Controls on the `Stats` screen:
-
-- `Enter / Esc`: return to the title screen
+- `Enter / Esc`: close the dialog and keep `Stats` selected
 
 ## GroqCloud
 

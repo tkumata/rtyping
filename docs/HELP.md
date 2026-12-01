@@ -41,10 +41,10 @@
 - Review current result and saved Timed history summary
 - **Enter**: Return to title screen
 
-### Stats Screen
+### Stats Dialog
 
 - Review saved Timed history as a KPI row, a recent WPM mini graph, and frequent miss bars
-- **Enter / Esc**: Return to title screen
+- **Enter / Esc**: Close the dialog and keep `Stats` selected
 
 ## Tips
 

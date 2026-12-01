@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Alignment, Constraint, Flex, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Block, Borders, Clear, Paragraph},
 };
 
 use crate::presentation::ui::app::App;
@@ -14,10 +14,10 @@ use super::common::centered_rect;
 const BAR_GLYPH: char = '■';
 
 pub fn render_stats(frame: &mut Frame, app: &App) {
-    let area = centered_rect(78, 100, frame.area());
     let stats = app.history_stats();
     if stats.count == 0 {
-        render_empty_stats(frame, centered_rect(100, 70, area));
+        let area = render_stats_dialog(frame, 7);
+        render_empty_stats(frame, area);
         return;
     }
 
@@ -27,10 +27,8 @@ pub fn render_stats(frame: &mut Frame, app: &App) {
     let misses_height = u16::try_from(misses.len()).unwrap_or(u16::MAX);
     let trend_height = u16::try_from(stats.recent_wpm.len() + 1).unwrap_or(u16::MAX);
     let fixed_height = kpi_height + misses_height + 1;
+    let area = render_stats_dialog(frame, fixed_height + trend_height + 2);
     let trend_height = trend_height.min(area.height.saturating_sub(fixed_height));
-    let [area] = Layout::vertical([Constraint::Length(fixed_height + trend_height)])
-        .flex(Flex::Center)
-        .areas(area);
     let [kpi_area, trend_area, misses_area, footer_area] = Layout::vertical([
         Constraint::Max(kpi_height),
         Constraint::Length(trend_height),
@@ -51,10 +49,24 @@ pub fn render_stats(frame: &mut Frame, app: &App) {
     );
 }
 
+fn render_stats_dialog(frame: &mut Frame, height: u16) -> Rect {
+    let area = centered_rect(78, 100, frame.area());
+    let [area] = Layout::vertical([Constraint::Length(height.min(area.height))])
+        .flex(Flex::Center)
+        .areas(area);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .title(" Stats ")
+        .border_style(Style::default().fg(Color::Cyan));
+    let inner = block.inner(area);
+    frame.render_widget(Clear, area);
+    frame.render_widget(block, area);
+    inner
+}
+
 fn render_empty_stats(frame: &mut Frame, area: Rect) {
     frame.render_widget(
         Paragraph::new(vec![
-            section_title("Stats"),
             Line::from(Span::styled(
                 "No timed history yet",
                 Style::default()
@@ -73,7 +85,6 @@ fn render_empty_stats(frame: &mut Frame, area: Rect) {
 
 fn kpi_lines(stats: &HistoryStats) -> Vec<Line<'static>> {
     vec![
-        section_title("Stats"),
         section_title("Performance"),
         Line::from(""),
         Line::from(vec![
@@ -211,10 +222,11 @@ mod tests {
         }
     }
 
-    fn render_to_text(app: &App) -> String {
+    fn render_to_text(mut app: App) -> String {
         let backend = TestBackend::new(100, 30);
         let mut terminal = value_from_infallible(Terminal::new(backend));
-        value_from_infallible(terminal.draw(|frame| render_stats(frame, app)));
+        app.open_stats();
+        value_from_infallible(terminal.draw(|frame| super::super::render(frame, &app)));
 
         terminal
             .backend()
@@ -234,9 +246,11 @@ mod tests {
     fn stats_render_includes_empty_history_and_return_hint() {
         let app = App::new(AppConfig::default());
 
-        let text = render_to_text(&app);
+        let text = render_to_text(app);
 
-        assert!(text.contains("Stats"));
+        assert!(text.contains("┌ Stats ─"));
+        assert!(text.contains('┘'));
+        assert!(text.contains("Up/Down to select"));
         assert!(text.contains("No timed history yet"));
         assert!(text.contains("Finish a timed session to build your stats."));
         assert!(text.contains("Enter / Esc: Back"));
@@ -259,17 +273,19 @@ mod tests {
             history_entry(72.0, 100.0, vec!['a']),
         ]);
 
-        let text = render_to_text(&app);
+        let text = render_to_text(app);
 
         assert!(text.contains("Performance"));
         assert!(text.contains("Best WPM"));
         assert!(text.contains("Avg WPM"));
         assert!(text.contains("Avg Accuracy"));
         assert!(text.contains("Runs"));
-        assert!(!text.contains('┌'));
+        assert!(text.contains("┌ Stats ─"));
+        assert!(text.contains('┘'));
         let mut trend = text
             .lines()
-            .skip_while(|row| !row.contains("Recent 10 WPM"));
+            .skip_while(|row| !row.contains("Recent 10 WPM"))
+            .map(|row| row.split('│').nth(1).unwrap_or_default());
         let heading = trend.next().unwrap_or_default();
         assert_eq!(heading.trim(), "Recent 10 WPM");
         let margin = heading.len() - heading.trim_start().len();

@@ -12,7 +12,7 @@ pub(super) fn handle_stats_input(key: KeyEvent, app: &mut App) {
 mod tests {
     use super::*;
     use crate::domain::config::AppConfig;
-    use crate::presentation::ui::app::AppState;
+    use crate::presentation::ui::app::{AppState, MenuItem};
     use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
 
     fn key(code: KeyCode) -> KeyEvent {
@@ -26,6 +26,9 @@ mod tests {
 
     fn stats_app() -> App {
         let mut app = App::new(AppConfig::default());
+        app.move_menu_up();
+        app.move_menu_up();
+        assert_eq!(app.menu_selected(), MenuItem::Stats);
         app.open_stats();
         app
     }
@@ -37,6 +40,7 @@ mod tests {
         handle_stats_input(key(KeyCode::Enter), &mut app);
 
         assert_eq!(app.state(), AppState::Menu);
+        assert_eq!(app.menu_selected(), MenuItem::Stats);
     }
 
     #[test]
@@ -46,5 +50,6 @@ mod tests {
         handle_stats_input(key(KeyCode::Esc), &mut app);
 
         assert_eq!(app.state(), AppState::Menu);
+        assert_eq!(app.menu_selected(), MenuItem::Stats);
     }
 }
