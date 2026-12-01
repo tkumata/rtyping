@@ -27,7 +27,6 @@ pub enum MenuItem {
     StartGame,
     PracticeMode,
     StartGameRhythm,
-    StartGameGoogle,
     StartGameGroq,
     Stats,
     Config,
@@ -35,9 +34,6 @@ pub enum MenuItem {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigField {
-    GoogleApiUrl,
-    GoogleApiKey,
-    GoogleModel,
     GroqApiUrl,
     GroqApiKey,
     GroqModel,
@@ -49,10 +45,7 @@ pub enum ConfigField {
 }
 
 impl ConfigField {
-    pub const ALL: [ConfigField; 11] = [
-        ConfigField::GoogleApiUrl,
-        ConfigField::GoogleApiKey,
-        ConfigField::GoogleModel,
+    pub const ALL: [ConfigField; 8] = [
         ConfigField::GroqApiUrl,
         ConfigField::GroqApiKey,
         ConfigField::GroqModel,
@@ -114,7 +107,7 @@ impl App {
             show_help: false,
             help_scroll: 0,
             menu_selected: MenuItem::StartGame,
-            config_field: ConfigField::GoogleApiUrl,
+            config_field: ConfigField::GroqApiUrl,
             config_cursor_index: 0,
             config,
             config_draft: None,
@@ -160,6 +153,7 @@ impl App {
     pub fn open_config(&mut self) {
         self.state = AppState::Config;
         self.config_draft = Some(self.config.clone());
+        self.config_field = ConfigField::GroqApiUrl;
         self.move_config_cursor_to_end();
     }
 

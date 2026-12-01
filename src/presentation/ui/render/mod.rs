@@ -21,7 +21,10 @@ pub fn render(frame: &mut Frame, app: &App) {
     match app.state() {
         AppState::Menu => menu::render_menu(frame, app),
         AppState::Config => config_screen::render_config(frame, app),
-        AppState::Stats => stats::render_stats(frame, app),
+        AppState::Stats => {
+            menu::render_menu(frame, app);
+            stats::render_stats(frame, app);
+        }
         AppState::Loading => loading::render_loading(frame, app),
         AppState::Typing => typing::render_typing(frame, app),
         AppState::RhythmTyping => rhythm::render_rhythm(frame, app),

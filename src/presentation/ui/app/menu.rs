@@ -7,9 +7,6 @@ impl App {
             MenuItem::PracticeMode,
             MenuItem::StartGameRhythm,
         ];
-        if self.config.google.is_ready() {
-            items.push(MenuItem::StartGameGoogle);
-        }
         if self.config.groq.is_ready() {
             items.push(MenuItem::StartGameGroq);
         }
@@ -84,9 +81,6 @@ mod tests {
     #[test]
     fn visible_menu_items_include_ready_provider_entries() {
         let mut app = new_app();
-        app.config.google.api_url = "https://google.example".to_string();
-        app.config.google.api_key = "google-key".to_string();
-        app.config.google.model = "google-model".to_string();
         app.config.groq.api_url = "https://groq.example".to_string();
         app.config.groq.api_key = "groq-key".to_string();
         app.config.groq.model = "groq-model".to_string();
@@ -97,7 +91,6 @@ mod tests {
                 MenuItem::StartGame,
                 MenuItem::PracticeMode,
                 MenuItem::StartGameRhythm,
-                MenuItem::StartGameGoogle,
                 MenuItem::StartGameGroq,
                 MenuItem::Stats,
                 MenuItem::Config,

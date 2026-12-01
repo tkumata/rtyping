@@ -126,7 +126,6 @@ impl GameSettings {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppConfig {
-    pub google: ProviderConfig,
     pub groq: ProviderConfig,
     pub game: GameSettings,
 }

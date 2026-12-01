@@ -106,6 +106,24 @@ mod tests {
     }
 
     #[test]
+    fn load_and_summarize_history_from_retired_provider() {
+        let dir = TempDir::new();
+        let path = dir.0.join("history.json");
+        let mut old_entry = entry(42.0);
+        old_entry.generation_source = "Google AI Studio".into();
+        let old_history = serde_json::to_vec(&[&old_entry]).expect("serialize history");
+        fs::write(&path, &old_history).expect("write old history");
+
+        let report = load_history_from_path(&path).expect("load old history");
+        assert_eq!(report.warnings, [] as [String; 0]);
+        let stats = crate::usecase::history_stats::summarize(&report.entries);
+        assert_eq!(report.entries, [old_entry]);
+        assert_eq!(stats.count, 1);
+        assert_eq!(stats.recent_wpm, [42.0]);
+        assert_eq!(fs::read(&path).expect("read old history"), old_history);
+    }
+
+    #[test]
     fn load_broken_history_returns_warning_and_empty_entries() {
         let dir = TempDir::new();
         let path = dir.0.join("history.json");

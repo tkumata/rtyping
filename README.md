@@ -4,14 +4,6 @@ R-Typing is a terminal-based typing game built with Rust. It provides a TUI powe
 
 The game starts from a title menu where you can choose a generation source and play mode. All settings are configured through the in-app Config screen and saved to disk.
 
-Title
-
-![sample1](./docs/screenshot-01.png)
-
-HELP
-
-![sample2](./docs/screenshot-02.png)
-
 Typing
 
 ![sample3](./docs/screenshot-03.png)
@@ -20,24 +12,16 @@ Result
 
 ![sample4](./docs/screenshot-04.png)
 
-Config
-
-![sample5](./docs/screenshot-05.png)
-
-Stats
-
-![sample6](./docs/screenshot-06.png)
-
 ## Features
 
-- Terminal UI with title menu, config screen, typing screen, result screen, and stats screen
+- Terminal UI with title menu, config screen, typing screen, result screen, and Stats dialog
 - Real-time WPM, timer, typed character count, and miss count
 - Timed history dashboard with best WPM, average WPM, average accuracy, recent WPM trend, and frequent missed characters
 - Practice Mode and normal play with an optional time limit
 - Rhythm mode with right-to-left moving characters and separate rhythm results
 - Optional BGM and typing feedback sound (configured in-app, saved to disk)
 - Local text generation with a 4-gram Markov chain
-- Remote text generation through Google AI Studio or Groq
+- Remote text generation through GroqCloud
 - All settings and timed history saved under `~/.config/rtyping/`
 
 ## Run
@@ -62,7 +46,6 @@ cargo install --path .
   - `Start Game`
   - `Practice Mode`
   - `Start Game with Rhythm`
-  - `Start Game via Google AI Studio` (shown only when Google AI Studio `API URL`, `API Key`, and `Model` are all configured)
   - `Start Game via GroqCloud` (shown only when Groq `API URL`, `API Key`, and `Model` are all configured)
   - `Stats`
   - `Config`
@@ -75,9 +58,7 @@ cargo install --path .
 
 ## Config Screen
 
-The `Config` screen lets you edit both Google AI Studio and Groq provider settings and game settings.
-
-Each provider has these fields:
+The `Config` screen lets you edit Groq and game settings. The Groq fields are:
 
 - `API URL`
 - `API Key`
@@ -101,7 +82,7 @@ Controls:
 - `Enter`: save configuration
 - `Esc`: discard edits and return to the title screen
 
-API key fields stay masked while editing, with one mask character per stored character.
+The Groq API key stays masked while editing, with one mask character per stored character.
 
 Saved files:
 
@@ -109,7 +90,7 @@ Saved files:
 - `~/.config/rtyping/config.key`
 - `~/.config/rtyping/history.json`
 
-`config.json` stores encrypted API key data. The encryption key is stored separately in `config.key`.
+`config.json` stores encrypted API key data. The encryption key is stored separately in `config.key`. On upgrade, the app loads your Groq and game settings. Your next Config save writes the file without the retired Google AI Studio settings.
 
 `history.json` stores completed normal-mode results, including when the time limit is set to zero. Practice Mode results are not saved to history.
 
@@ -125,7 +106,7 @@ The WPM trend block uses a light yellow border while keeping the graph line colo
 
 ## Rhythm Mode
 
-`Start Game with Rhythm` starts a Local-generated rhythm session without using Google AI Studio or GroqCloud.
+`Start Game with Rhythm` starts a rhythm session with locally generated text.
 
 Characters move from right to left. The typing position is the `^` mark at the third character from the left edge. Type a non-space character when it reaches that mark. Spaces are timing gaps only and are not typed. Non-space characters are placed with variable gaps, not at a fixed interval.
 
@@ -158,33 +139,15 @@ The `Result` screen also shows saved timed-history stats:
 - Recent 10-run WPM trend
 - Frequent missed characters, counted by the expected character
 
-The `Stats` screen presents the same saved Timed history as a dashboard:
+Select `Stats` in the title menu to open a bordered dialog with the saved Timed history:
 
 - KPI row for Best WPM, Avg WPM, Avg Accuracy, and Runs
 - Recent 10-run WPM values with a mini graph
 - Frequent missed characters with horizontal bars
 
-Controls on the `Stats` screen:
+- `Enter / Esc`: close the dialog and keep `Stats` selected
 
-- `Enter / Esc`: return to the title screen
-
-## Provider Notes
-
-### Google AI Studio
-
-- Set `API URL` to the full Interactions API endpoint. Update this field if it currently ends in `/models`.
-- `Model` is sent in the request body.
-- `API Key` is sent in the `x-goog-api-key` header.
-- The prompt includes a per-request variation seed so repeated starts do not send identical instructions
-
-Example:
-
-```text
-API URL: https://generativelanguage.googleapis.com/v1beta/interactions
-Model: models/gemini-3.8-flash
-```
-
-### Groq
+## GroqCloud
 
 - `API URL` should be the full chat completions endpoint you want to call
 - `Model` is sent in the request body

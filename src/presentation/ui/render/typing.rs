@@ -84,7 +84,6 @@ fn render_header(frame: &mut Frame, area: Rect, app: &App) {
 
     let provider_label = match app.generation_source() {
         crate::usecase::generate_sentence::GenerationSource::Local => "LOCAL",
-        crate::usecase::generate_sentence::GenerationSource::Google => "GOOGLE",
         crate::usecase::generate_sentence::GenerationSource::Groq => "GROQ",
     };
     let title = Paragraph::new(Line::from(vec![

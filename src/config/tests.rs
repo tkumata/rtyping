@@ -117,11 +117,6 @@ impl Drop for EnvSandbox {
 
 fn sample_config() -> AppConfig {
     AppConfig {
-        google: ProviderConfig {
-            api_url: "https://example.com/google".into(),
-            api_key: "google-secret".into(),
-            model: "gemini".into(),
-        },
         groq: ProviderConfig {
             api_url: "https://example.com/groq".into(),
             api_key: "groq-secret".into(),
@@ -143,7 +138,6 @@ fn save_and_load_config_round_trip() {
         .expect("save should succeed");
     let raw = fs::read_to_string(&sandbox.config_path).expect("config should exist");
 
-    assert!(!raw.contains("google-secret"));
     assert!(!raw.contains("groq-secret"));
 
     let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
@@ -212,7 +206,7 @@ fn parallel_first_saves_share_a_key() {
             let sandbox = &sandbox;
             scope.spawn(move || {
                 let mut config = sample_config();
-                config.google.model = model.into();
+                config.groq.model = model.into();
                 save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path)
                     .expect("save config");
             });
@@ -221,10 +215,9 @@ fn parallel_first_saves_share_a_key() {
     let report =
         load_config_from_paths(&sandbox.config_path, &sandbox.key_path).expect("load config");
     assert_eq!(report.warnings, [] as [String; 0]);
-    assert_eq!(report.config.google.api_key, "google-secret");
     assert_eq!(report.config.groq.api_key, "groq-secret");
     assert!(matches!(
-        report.config.google.model.as_str(),
+        report.config.groq.model.as_str(),
         "first" | "second"
     ));
 }
@@ -262,8 +255,49 @@ fn save_config_uses_xdg_config_home() {
     assert!(key_path.exists());
 
     let raw = fs::read_to_string(config_path).expect("config should be readable");
-    assert!(!raw.contains("google-secret"));
     assert!(!raw.contains("groq-secret"));
+}
+
+#[test]
+fn load_and_resave_config_with_retired_provider() {
+    let _lock = ENV_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let sandbox = TestConfigSandbox::new();
+    let mut config = sample_config();
+    config.game.timeout = "45".into();
+    save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path).expect("save config");
+    let saved = fs::read(&sandbox.config_path).expect("read config");
+    let mut old_config: serde_json::Value = serde_json::from_slice(&saved).expect("parse config");
+    old_config.as_object_mut().expect("config object").insert(
+        "google".into(),
+        serde_json::json!({
+            "api_url": "https://google.example",
+            "api_key_ciphertext": "unused-ciphertext",
+            "api_key_nonce": "unused-nonce",
+            "model": "old-model"
+        }),
+    );
+    let old_config = serde_json::to_vec(&old_config).expect("serialize old config");
+    fs::write(&sandbox.config_path, &old_config).expect("write old config");
+
+    let report =
+        load_config_from_paths(&sandbox.config_path, &sandbox.key_path).expect("load old config");
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    assert_eq!(report.config, config);
+    assert_eq!(
+        fs::read(&sandbox.config_path).expect("read old config"),
+        old_config
+    );
+
+    save_config_to_paths(&report.config, &sandbox.config_path, &sandbox.key_path)
+        .expect("resave config");
+    let saved = fs::read(&sandbox.config_path).expect("read resaved config");
+    let saved: serde_json::Value = serde_json::from_slice(&saved).expect("parse resaved config");
+    assert!(saved.get("google").is_none());
+    let reloaded =
+        load_config_from_paths(&sandbox.config_path, &sandbox.key_path).expect("reload config");
+    assert_eq!(reloaded, report);
 }
 
 #[test]
@@ -271,21 +305,19 @@ fn load_config_prefers_xdg_path_over_legacy_path() {
     let env_sandbox = EnvSandbox::new();
 
     let preferred = AppConfig {
-        google: ProviderConfig {
-            api_url: "https://preferred.example/google".into(),
+        groq: ProviderConfig {
+            api_url: "https://groq.example".into(),
             api_key: "preferred-secret".into(),
             model: "preferred-model".into(),
         },
-        groq: ProviderConfig::default(),
         game: GameSettings::default(),
     };
     let legacy = AppConfig {
-        google: ProviderConfig {
-            api_url: "https://legacy.example/google".into(),
+        groq: ProviderConfig {
+            api_url: "https://groq.example".into(),
             api_key: "legacy-secret".into(),
             model: "legacy-model".into(),
         },
-        groq: ProviderConfig::default(),
         game: GameSettings::default(),
     };
 
@@ -314,12 +346,11 @@ fn load_config_prefers_xdg_path_over_legacy_path() {
 fn load_config_falls_back_to_legacy_path_when_preferred_is_missing() {
     let env_sandbox = EnvSandbox::new();
     let legacy = AppConfig {
-        google: ProviderConfig {
-            api_url: "https://legacy.example/google".into(),
+        groq: ProviderConfig {
+            api_url: "https://groq.example".into(),
             api_key: "legacy-secret".into(),
             model: "legacy-model".into(),
         },
-        groq: ProviderConfig::default(),
         game: GameSettings::default(),
     };
 
@@ -351,9 +382,6 @@ fn load_keeps_non_secret_fields_when_key_is_missing() {
     let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
         .expect("load should succeed");
 
-    assert_eq!(report.config.google.api_url, config.google.api_url);
-    assert_eq!(report.config.google.model, config.google.model);
-    assert_eq!(report.config.google.api_key, "");
     assert_eq!(report.config.groq.api_url, config.groq.api_url);
     assert_eq!(report.config.groq.model, config.groq.model);
     assert_eq!(report.config.groq.api_key, "");
@@ -372,9 +400,6 @@ fn load_keeps_non_secret_fields_when_key_is_invalid() {
     let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
         .expect("load should succeed");
 
-    assert_eq!(report.config.google.api_url, config.google.api_url);
-    assert_eq!(report.config.google.model, config.google.model);
-    assert_eq!(report.config.google.api_key, "");
     assert_eq!(report.config.groq.api_url, config.groq.api_url);
     assert_eq!(report.config.groq.model, config.groq.model);
     assert_eq!(report.config.groq.api_key, "");
@@ -387,15 +412,13 @@ fn load_restores_api_key_from_legacy_aad_label() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let sandbox = TestConfigSandbox::new();
-    let (google_secret, groq_secret) =
-        test_support::write_legacy_aad_config(&sandbox.config_path, &sandbox.key_path);
+    test_support::write_legacy_aad_config(&sandbox.config_path, &sandbox.key_path);
 
     let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
         .expect("load should succeed");
 
     assert_eq!(report.warnings, [] as [String; 0]);
-    assert_eq!(report.config.google.api_key, google_secret);
-    assert_eq!(report.config.groq.api_key, groq_secret);
+    assert_eq!(report.config.groq.api_key, "groq-secret");
 }
 
 #[test]
@@ -404,15 +427,13 @@ fn load_restores_api_key_from_legacy_xor_format() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let sandbox = TestConfigSandbox::new();
-    let (google_secret, groq_secret) =
-        test_support::write_legacy_xor_config(&sandbox.config_path, &sandbox.key_path);
+    test_support::write_legacy_xor_config(&sandbox.config_path, &sandbox.key_path);
 
     let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
         .expect("load should succeed");
 
     assert!(report.warnings.is_empty(), "{:?}", report.warnings);
-    assert_eq!(report.config.google.api_key, google_secret);
-    assert_eq!(report.config.groq.api_key, groq_secret);
+    assert_eq!(report.config.groq.api_key, "groq-secret");
 }
 
 #[test]

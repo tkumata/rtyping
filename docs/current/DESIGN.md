@@ -28,15 +28,15 @@
   - TUI の状態、タイピングセッション、WPM 履歴、設定の下書き、入力カーソル、履歴統計を保持する。
   - WPM 履歴には、入力操作の有無を判定するための進行状態も持たせる。
 - `src/presentation/ui/app/menu.rs`
-  - 現在の設定からタイトル画面で表示可能なメニュー項目を組み立てる。Google AI Studio と GroqCloud の開始項目は、各プロバイダの `API URL`、`API Key`、`Model` がすべて空でない場合だけ含める。
+  - 現在の設定からタイトル画面で表示可能なメニュー項目を組み立てる。GroqCloud の開始項目は、Groq の `API URL`、`API Key`、`Model` がすべて空でない場合だけ含める。
 - `src/presentation/ui/render/mod.rs`
   - 画面描画の入口を束ねる。
 - `src/presentation/ui/render/menu.rs`
   - Menu 画面を描画する。`Practice Mode` と `Stats` を含むタイトルメニューを描画し、外部プロバイダの開始項目は `App` が返す表示可能リストに従う。
   - 描画テストでは `ratatui::backend::TestBackend` を使い、選択マーカー、常設メニュー項目、操作ヒントがバッファに含まれることを確認する。
 - `src/presentation/ui/render/config_screen.rs`
-  - Config 画面を描画する。Provider セクション（Google / Groq）と Game Settings セクションを表示し、現在の Config 入力カーソル位置に端末カーソルを置く。
-  - 青い枠線は設定の3ブロックに使う。値は1行で描画し、幅が足りない場合は選択中の値を横にずらしてカーソルをブロック内に表示する。
+  - Config 画面を描画する。`Groq` セクションと `Game Settings` セクションを表示し、現在の Config 入力カーソル位置に端末カーソルを置く。
+  - 2ブロックの枠線は端末の既定の前景色を使い、見出しは青で描画する。値は1行で描画し、幅が足りない場合は選択中の値を横にずらしてカーソルをブロック内に表示する。
 - `src/presentation/ui/render/loading.rs`
   - Loading 画面を描画する。
   - 描画テストでは生成元名と待機文言がバッファに含まれることを確認する。
@@ -52,7 +52,7 @@
 - `src/presentation/ui/render/result.rs`
   - Result 画面を描画し、入力文字数、ミス数、正確率、経過時間、WPM、保存済み履歴の統計、最終 WPM 線グラフを表示する。
 - `src/presentation/ui/render/stats.rs`
-  - Stats 画面を描画し、保存済み履歴の自己ベスト、平均、直近10回、頻出ミス文字を成績ダッシュボードとして表示する。
+  - 描画の入口は `Stats` 状態でタイトル画面を先に描画する。`render_stats` はダイアログの領域を消去してから、外枠と成績を描画する。
   - 上段では Best WPM、Avg WPM、Avg Accuracy、Runs を KPI として並べる。
   - 画面の外枠は描画しない。中段では `recent_wpm` の各値と `■` の横棒を同じ行に表示する。
   - 高さが足りない場合は統計サマリ、頻出ミス、戻る操作の領域を優先し、直近 WPM は表示できる件数に絞る。
@@ -104,7 +104,7 @@
 18. 通常モードの完了時は、`timeout=0` の場合も Result 遷移前に `history.json` へ追記する。失敗時は Result に理由を表示する。Practice Mode の成績は保存しない。
 19. `Result` 描画時は総入力数と `incorrects` から正確率を算出し、未入力終了時は `0.0%` を表示する。
 20. `Result` 描画時は `App` が保持している `wpm_history` をそのまま使い、タイピング終了時点のグラフを固定表示する。リズムモードでは WPM グラフを表示しない。
-21. `Stats` 選択時は保存済み履歴から集計済み統計をダッシュボード表示し、`Enter` または `Esc` で Menu に戻る。
+21. `Stats` 選択時はタイトル画面に成績ダイアログを重ねる。`Enter` または `Esc` でダイアログを閉じ、`Stats` の選択を維持する。
 22. 終了時は端末を復元し、音声デバイスと BGM を解放する。
 
 - raw mode の有効化直後に `std::mem::DropGuard` を作成し、端末初期化の途中終了や panic の巻き戻し時にも端末の復元を試みる。
@@ -112,7 +112,7 @@
 
 ## 外部 API 生成プロンプト
 
-- Google AI Studio と Groq は同じ `build_prompt` で生成したプロンプトを使う。
+- Groq は `build_prompt` で生成したプロンプトを使う。
 - `build_prompt` は目標文字数、variation seed、日常的な場面カテゴリを含める。
 - variation seed と場面カテゴリはリクエストごとに生成し、Config には保存しない。
 - API 側の出力トークン上限は追加せず、最終文字数は既存の正規化処理で制御する。
@@ -130,7 +130,7 @@
 ## 設定保存
 
 - 保存先は優先パスの `~/.config/rtyping/` 配下を使う。
-- `config.json` には URL、モデル、暗号化済み API key を保存する。
+- `config.json` の `groq` セクションに URL、モデル、暗号化済み API key を保存する。旧設定の `google` セクションは読み飛ばす。
 - `config.json` の `game` セクションにタイムアウト、テキスト量、周波数、サウンド設定、リズムモード速度を保存する。古い設定ファイルでリズムモード速度がない場合は既定値 2 を使う。
 - `config.key` は別ファイルで管理し、起動時は優先パスと互換パスの候補を順に試す。
 - 旧 AEAD ラベルと旧 XOR 形式の API key も復元対象に含める。

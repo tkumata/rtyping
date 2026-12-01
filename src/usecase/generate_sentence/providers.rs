@@ -3,7 +3,6 @@ use rand::prelude::IndexedRandom;
 use rand::rng;
 use reqwest::StatusCode;
 use reqwest::blocking::{Client, ClientBuilder};
-use reqwest::redirect::Policy;
 use serde_json::{Value, json};
 use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -27,61 +26,6 @@ const PROMPT_CONTEXTS: &[&str] = &[
     "organizing a desk",
     "talking with a coworker",
 ];
-
-pub(super) fn generate_google_sentence(
-    target_chars: usize,
-    provider_config: Option<ProviderConfig>,
-) -> Result<String, io::Error> {
-    let config = provider_config.ok_or_else(|| io::Error::other("Google config is missing"))?;
-    validate_provider_config("Google AI Studio", &config)?;
-
-    let body = json!({
-        "model": config.model.trim(),
-        "input": build_prompt(target_chars),
-        "generation_config": {
-            "max_output_tokens": 65_536,
-            "thinking_level": "medium"
-        }
-    });
-
-    // Keep the API key header from being forwarded to a redirect target.
-    let response = build_http_client(Client::builder().redirect(Policy::none()))?
-        .post(config.api_url.trim())
-        .header("x-goog-api-key", config.api_key.trim())
-        .json(&body)
-        .send()
-        .map_err(|err| io::Error::other(format!("Google request failed: {}", err.without_url())))?;
-
-    let status = response.status();
-    let response_text = response.text().map_err(|err| {
-        io::Error::other(format!(
-            "Failed to read Google response body: {}",
-            err.without_url()
-        ))
-    })?;
-    let payload = parse_json_response("Google AI Studio", status, &response_text)?;
-    let sentence: String = payload
-        .get("steps")
-        .and_then(Value::as_array)
-        .and_then(|steps| {
-            steps
-                .iter()
-                .rfind(|step| step.get("type").and_then(Value::as_str) == Some("model_output"))
-        })
-        .and_then(|step| step.get("content"))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
-        .filter_map(|part| part.get("text").and_then(Value::as_str))
-        .collect();
-    if sentence.trim().is_empty() {
-        return Err(io::Error::other(
-            "Failed to parse Google AI Studio response",
-        ));
-    }
-    Ok(sentence)
-}
 
 pub(super) fn generate_groq_sentence(
     target_chars: usize,

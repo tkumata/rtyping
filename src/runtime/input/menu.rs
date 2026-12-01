@@ -56,12 +56,6 @@ pub(super) fn handle_menu_input(key: KeyEvent, app: &mut App, job: &mut Option<G
                 app.set_practice_mode(false);
                 spawn_generation_job(app, job);
             }
-            MenuItem::StartGameGoogle => {
-                app.set_generation_source(GenerationSource::Google);
-                app.set_next_game_mode(GameMode::Standard);
-                app.set_practice_mode(false);
-                spawn_generation_job(app, job);
-            }
             MenuItem::StartGameGroq => {
                 app.set_generation_source(GenerationSource::Groq);
                 app.set_next_game_mode(GameMode::Standard);
@@ -117,11 +111,6 @@ mod tests {
 
     fn test_app_with_provider_config() -> App {
         App::new(AppConfig {
-            google: ProviderConfig {
-                api_url: "https://google.example".to_string(),
-                api_key: "google-key".to_string(),
-                model: "google-model".to_string(),
-            },
             groq: ProviderConfig {
                 api_url: "https://groq.example".to_string(),
                 api_key: "groq-key".to_string(),
@@ -132,16 +121,14 @@ mod tests {
     }
 
     #[test]
-    fn enter_on_google_menu_sets_google_source_and_loading() {
+    fn enter_on_start_game_sets_local_source_and_loading() {
         let mut app = test_app_with_provider_config();
         let mut job = None;
-
-        app.move_menu_down();
-        app.move_menu_down();
-        app.move_menu_down();
+        app.set_generation_source(GenerationSource::Groq);
         handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
 
-        assert_eq!(app.generation_source(), GenerationSource::Google);
+        assert_eq!(app.generation_source(), GenerationSource::Local);
+        assert_eq!(app.next_game_mode(), GameMode::Standard);
         assert_eq!(app.state(), AppState::Loading);
         assert!(job.is_some());
     }
@@ -180,7 +167,6 @@ mod tests {
         let mut app = test_app_with_provider_config();
         let mut job = None;
 
-        app.move_menu_down();
         app.move_menu_down();
         app.move_menu_down();
         app.move_menu_down();

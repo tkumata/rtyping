@@ -4,7 +4,7 @@
 
 ### Title Screen
 
-- **Up / Down**: Select visible title menu entries. `Start Game with Rhythm` is always available. `Start Game via Google AI Studio` and `Start Game via GroqCloud` appear only when their provider settings are complete.
+- **Up / Down**: Select visible title menu entries. `Start Game with Rhythm` is always available. `Start Game via GroqCloud` appears only when the Groq settings are complete.
 - **Enter**: Confirm selection
 - **h**: Show/Hide this help
 - **Up / Down**: Scroll help text (when visible)
@@ -41,10 +41,10 @@
 - Review current result and saved Timed history summary
 - **Enter**: Return to title screen
 
-### Stats Screen
+### Stats Dialog
 
 - Review saved Timed history as a KPI row, a recent WPM mini graph, and frequent miss bars
-- **Enter / Esc**: Return to title screen
+- **Enter / Esc**: Close the dialog and keep `Stats` selected
 
 ## Tips
 
