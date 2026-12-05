@@ -1,10 +1,38 @@
 use crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::Position;
 
-use crate::presentation::ui::app::App;
+use crate::config;
+use crate::presentation::ui::app::{App, AppState};
+use crate::presentation::ui::render::StatsButtons;
 
 pub(super) fn handle_stats_input(key: KeyEvent, app: &mut App) {
-    if matches!(key.code, KeyCode::Enter | KeyCode::Esc) {
-        app.return_to_menu();
+    match (app.state(), key.code) {
+        (AppState::Stats, KeyCode::Enter | KeyCode::Esc) => app.return_to_menu(),
+        (AppState::StatsResetConfirmation, KeyCode::Esc) => app.open_stats(),
+        _ => {}
+    }
+}
+
+pub(super) fn handle_stats_click(position: Position, app: &mut App, buttons: StatsButtons) {
+    match (app.state(), buttons) {
+        (AppState::Stats, StatsButtons::Reset(button)) if button.contains(position) => {
+            app.confirm_stats_reset();
+        }
+        (AppState::StatsResetConfirmation, StatsButtons::Confirm { no, .. })
+            if no.contains(position) =>
+        {
+            app.open_stats();
+        }
+        (AppState::StatsResetConfirmation, StatsButtons::Confirm { yes, .. })
+            if yes.contains(position) =>
+        {
+            app.open_stats();
+            match config::reset_history() {
+                Ok(()) => app.set_history_entries(Vec::new()),
+                Err(err) => app.set_status_message(format!("Failed to reset history: {err}")),
+            }
+        }
+        _ => {}
     }
 }
 
@@ -12,7 +40,7 @@ pub(super) fn handle_stats_input(key: KeyEvent, app: &mut App) {
 mod tests {
     use super::*;
     use crate::domain::config::AppConfig;
-    use crate::presentation::ui::app::{AppState, MenuItem};
+    use crate::presentation::ui::app::MenuItem;
     use crossterm::event::{KeyEventKind, KeyEventState, KeyModifiers};
 
     fn key(code: KeyCode) -> KeyEvent {

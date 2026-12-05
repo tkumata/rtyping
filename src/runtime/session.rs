@@ -15,7 +15,7 @@ use crate::presentation::audio::Audio;
 use crate::presentation::ui::app::{App, AppState};
 use crate::presentation::ui::render;
 
-use super::input::{handle_key_event, receive_generation_result};
+use super::input::{handle_key_event, handle_mouse_event, receive_generation_result};
 
 pub fn run_app(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
@@ -43,22 +43,26 @@ pub fn run_app(
             execute!(terminal.backend_mut(), SetCursorStyle::DefaultUserShape)?;
             using_typing_cursor_style = false;
         }
-        draw_screen(terminal, app, &mut previous_screen)?;
+        let stats_buttons = draw_screen(terminal, app, &mut previous_screen)?;
 
-        if event::poll(Duration::from_millis(100))?
-            && let Event::Key(key) = event::read()?
-        {
-            if tick_game(app, &mut started_at, Instant::now()) {
-                continue;
-            }
-            handle_key_event(key, app, &mut job, audio);
-            if (app.state() == AppState::Typing && app.is_complete())
-                || (app.state() == AppState::RhythmTyping && app.is_rhythm_complete())
-            {
-                finish_game(app);
-            }
-            if !matches!(app.state(), AppState::Typing | AppState::RhythmTyping) {
-                started_at = None;
+        if event::poll(Duration::from_millis(100))? {
+            match event::read()? {
+                Event::Key(key) => {
+                    if tick_game(app, &mut started_at, Instant::now()) {
+                        continue;
+                    }
+                    handle_key_event(key, app, &mut job, audio);
+                    if (app.state() == AppState::Typing && app.is_complete())
+                        || (app.state() == AppState::RhythmTyping && app.is_rhythm_complete())
+                    {
+                        finish_game(app);
+                    }
+                    if !matches!(app.state(), AppState::Typing | AppState::RhythmTyping) {
+                        started_at = None;
+                    }
+                }
+                Event::Mouse(mouse) => handle_mouse_event(mouse, app, stats_buttons),
+                _ => {}
             }
         }
     }
@@ -69,16 +73,17 @@ fn draw_screen<B: Backend>(
     terminal: &mut Terminal<B>,
     app: &App,
     previous_screen: &mut AppState,
-) -> Result<(), B::Error> {
+) -> Result<Option<render::StatsButtons>, B::Error> {
     let screen = app.state();
     if screen != *previous_screen {
         // Clear both the fullscreen display and the previous frame used for diffing.
         terminal.backend_mut().clear()?;
         terminal.swap_buffers();
     }
-    terminal.draw(|frame| render::render(frame, app))?;
+    let mut stats_buttons = None;
+    terminal.draw(|frame| stats_buttons = render::render(frame, app))?;
     *previous_screen = screen;
-    Ok(())
+    Ok(stats_buttons)
 }
 
 fn tick_game(app: &mut App, started_at: &mut Option<Instant>, now: Instant) -> bool {

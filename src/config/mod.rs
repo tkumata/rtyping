@@ -44,3 +44,7 @@ pub fn append_history(entry: HistoryEntry) -> io::Result<Vec<HistoryEntry>> {
     let history_path = paths::history_path()?;
     history_storage::append_history_to_path(entry, &history_path)
 }
+
+pub fn reset_history() -> io::Result<()> {
+    history_storage::reset_history_at_path(&paths::history_path()?)
+}

@@ -3,10 +3,12 @@ mod gameplay;
 mod menu;
 mod stats;
 
-use crossterm::event::KeyEvent;
+use crossterm::event::{KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::layout::Position;
 use std::sync::mpsc;
 
 use crate::presentation::ui::app::{App, AppState};
+use crate::presentation::ui::render::StatsButtons;
 
 use crate::presentation::audio::Audio;
 
@@ -21,11 +23,19 @@ pub(super) fn handle_key_event(
     match app.state() {
         AppState::Menu => menu::handle_menu_input(key, app, job),
         AppState::Config => config_screen::handle_config_input(key, app),
-        AppState::Stats => stats::handle_stats_input(key, app),
+        AppState::Stats | AppState::StatsResetConfirmation => stats::handle_stats_input(key, app),
         AppState::Loading => gameplay::handle_loading_input(key, app, job),
         AppState::Typing => gameplay::handle_typing_input(key, app, audio),
         AppState::RhythmTyping => gameplay::handle_rhythm_input(key, app, audio),
         AppState::Result => gameplay::handle_result_input(key, app),
+    }
+}
+
+pub(super) fn handle_mouse_event(mouse: MouseEvent, app: &mut App, buttons: Option<StatsButtons>) {
+    if mouse.kind == MouseEventKind::Down(MouseButton::Left)
+        && let Some(buttons) = buttons
+    {
+        stats::handle_stats_click(Position::new(mouse.column, mouse.row), app, buttons);
     }
 }
 
