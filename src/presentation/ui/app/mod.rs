@@ -16,6 +16,7 @@ pub enum AppState {
     Menu,
     Config,
     Stats,
+    StatsResetConfirmation,
     Loading,
     Typing,
     RhythmTyping,
@@ -160,6 +161,10 @@ impl App {
     pub fn open_stats(&mut self) {
         self.state = AppState::Stats;
         self.clear_status_message();
+    }
+
+    pub fn confirm_stats_reset(&mut self) {
+        self.state = AppState::StatsResetConfirmation;
     }
 
     pub fn return_to_menu(&mut self) {

@@ -55,6 +55,15 @@ pub(super) fn append_history_to_path(
     Ok(entries)
 }
 
+pub(super) fn reset_history_at_path(history_path: &Path) -> io::Result<()> {
+    let target = write_target(history_path)?;
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let _lock = lock(&target)?;
+    atomic_write(&target, b"[]")
+}
+
 fn read_history(path: &Path) -> io::Result<Option<Vec<u8>>> {
     match fs::read(path) {
         Ok(content) => Ok(Some(content)),
@@ -103,6 +112,15 @@ mod tests {
 
         assert_eq!(report.entries, vec![entry(42.0)]);
         assert_eq!(report.warnings, [] as [String; 0]);
+
+        reset_history_at_path(&path).expect("reset history");
+        let report = load_history_from_path(&path).expect("load reset history");
+        assert_eq!(report.entries, [] as [HistoryEntry; 0]);
+        assert_eq!(report.warnings, [] as [String; 0]);
+
+        append_history_to_path(entry(24.0), &path).expect("record after reset");
+        let report = load_history_from_path(&path).expect("load new history");
+        assert_eq!(report.entries, [entry(24.0)]);
     }
 
     #[test]
