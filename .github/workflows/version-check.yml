@@ -101,6 +101,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y pkg-config libasound2-dev libudev-dev
 
+      - name: cargo-deny を導入
+        run: cargo install cargo-deny --locked --version 0.22.3
+
       - name: check を実行
         run: make check
 
@@ -171,7 +174,7 @@ jobs:
         run: ${{ matrix.build_deps }}
 
       - name: リリースビルドを実行
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --locked --release --target ${{ matrix.target }}
 
       - name: 成果物を準備
         run: |
@@ -207,6 +210,30 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Rust ツールチェーンを設定
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: ライセンスと MPL ソースを同梱
+        shell: bash
+        run: |
+          cp LICENSE dist/rtyping-LICENSE.txt
+          mpl_packages=$(cargo metadata --locked --format-version 1 |
+            jq -r '.packages[]
+              | select((.license // "") | test("(^|[[:space:]()])MPL-2\\.0($|[[:space:]()])"))
+              | [.name, .version, .manifest_path] | @tsv')
+          if [[ -n "$mpl_packages" ]]; then
+            source_dir=$(mktemp -d)
+            trap 'rm -rf -- "$source_dir"' EXIT
+            while IFS=$'\t' read -r name version manifest; do
+              package_dir="$source_dir/$name-$version"
+              mkdir "$package_dir"
+              cp -R "$(dirname "$manifest")/." "$package_dir/"
+            done <<< "$mpl_packages"
+            tar --exclude=.git -czf dist/mpl-2.0-sources.tar.gz -C "$source_dir" .
+          fi
+
       - name: リリースノートを生成
         run: |
           version="${{ needs.check-version.outputs.new-version }}"
@@ -237,6 +264,14 @@ jobs:
               echo
             else
               echo "- Version metadata update."
+            fi
+            echo
+            echo "## Licenses"
+            echo
+            echo "R-Typing is licensed under the MIT License. See \`rtyping-LICENSE.txt\` in the release assets."
+            if [[ -f dist/mpl-2.0-sources.tar.gz ]]; then
+              echo
+              echo "This release contains code covered by the [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/2.0/). Download \`mpl-2.0-sources.tar.gz\` from the release assets for the corresponding source code under MPL 2.0."
             fi
             echo
             echo "## Assets"
