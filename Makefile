@@ -5,9 +5,15 @@ lint:
 	cargo clippy --all-targets --all-features -- -D warnings
 
 test:
-	cargo test --all-features
+	cargo test --locked --all-features
 
-check: fmt-check lint test
+deny:
+	cargo deny check
+
+check: fmt-check lint test deny
 
 build:
-	cargo build --all-features
+	cargo build --locked --all-features
+
+install:
+	cargo install --locked --path .

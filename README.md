@@ -172,6 +172,10 @@ The test suite includes unit tests, runtime input state-transition tests, and `r
 - GitHub Release は単一 job で1回だけ作成します
 - リリースノートには version、変更履歴、配布成果物一覧を含めます
 
+## License
+
+R-Typing's own code is available under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses. GitHub Releases that include [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) dependencies provide their corresponding source code in `mpl-2.0-sources.tar.gz`. The release build and source archive use the versions recorded in the same `Cargo.lock`.
+
 ## Cross Compilation
 
 For Apple silicon macOS:
