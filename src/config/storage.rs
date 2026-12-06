@@ -7,7 +7,6 @@ use crate::domain::config::{AppConfig, ConfigLoadReport, GameSettings, ProviderC
 
 use super::crypto::{decrypt_with_candidates, encrypt_value, ensure_key, read_key};
 use super::file_write::{atomic_write, lock, write_target};
-use super::paths::alternate_config_paths;
 
 #[derive(Copy, Clone)]
 struct ProviderRestoreSpec<'a> {
@@ -76,6 +75,7 @@ struct StoredAppConfig {
 pub(super) fn load_config_from_paths(
     config_path: &Path,
     key_path: &Path,
+    resolve_alternate_key: impl FnOnce() -> io::Result<Option<PathBuf>>,
 ) -> io::Result<ConfigLoadReport> {
     let contents = match fs::read_to_string(config_path) {
         Ok(contents) => contents,
@@ -90,7 +90,8 @@ pub(super) fn load_config_from_paths(
     let stored: StoredAppConfig = serde_json::from_str(&contents)
         .map_err(|err| io::Error::other(format!("failed to parse config.json: {err}")))?;
     let mut warnings = Vec::new();
-    let keys = read_candidate_keys(key_path, &stored, &mut warnings)?;
+    let alternate_key = resolve_alternate_key()?;
+    let keys = read_candidate_keys(key_path, alternate_key.as_deref(), &stored, &mut warnings);
 
     let groq = restore_provider_config(
         &stored.groq,
@@ -156,13 +157,16 @@ fn has_encrypted_values(config: &StoredAppConfig) -> bool {
 
 fn read_candidate_keys(
     key_path: &Path,
+    alternate_key: Option<&Path>,
     stored: &StoredAppConfig,
     warnings: &mut Vec<String>,
-) -> io::Result<Vec<Vec<u8>>> {
+) -> Vec<Vec<u8>> {
     let mut keys = Vec::new();
+    let candidates =
+        std::iter::once(key_path).chain(alternate_key.filter(|path| *path != key_path));
 
-    for candidate in candidate_key_paths(key_path)? {
-        match read_key(&candidate) {
+    for candidate in candidates {
+        match read_key(candidate) {
             Ok(key) => {
                 if !keys.iter().any(|known| known == &key) {
                     keys.push(key);
@@ -182,19 +186,7 @@ fn read_candidate_keys(
         warnings.push("no usable config key was found; API key fields were left blank".into());
     }
 
-    Ok(keys)
-}
-
-fn candidate_key_paths(primary_key_path: &Path) -> io::Result<Vec<PathBuf>> {
-    let mut paths = vec![primary_key_path.to_path_buf()];
-
-    if let Some(alternate) = alternate_config_paths()?
-        && alternate.key_path != primary_key_path
-    {
-        paths.push(alternate.key_path);
-    }
-
-    Ok(paths)
+    keys
 }
 
 fn store_provider_config(
@@ -251,7 +243,6 @@ fn restore_provider_config(
 
 #[cfg(test)]
 pub(super) mod test_support {
-    #![expect(clippy::expect_used)]
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use rand::Rng;
     use std::fs;

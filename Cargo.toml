@@ -1,6 +1,6 @@
 [package]
 name = "rtyping"
-version = "1.0.43"
+version = "1.0.44"
 edition = "2024"
 rust-version = "1.100"
 
@@ -40,13 +40,28 @@ path = "src/main.rs"
 unused_dependencies = "deny"
 
 [lints.clippy]
-pedantic = { level = "deny", priority = -1 }
-unwrap_used = "deny"
-expect_used = "deny"
+# 基本品質
+all = { level = "deny", priority = -1 }
 allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
 dbg_macro = "deny"
-panic = "deny"
+indexing_slicing = "deny"
+panic_in_result_fn = "deny"
+pedantic = { level = "deny", priority = -1 }
 todo = "deny"
 unimplemented = "deny"
-panic_in_result_fn = "deny"
-indexing_slicing = "deny"
+# 可読性・保守性
+cognitive_complexity = "deny"
+type_complexity = "deny"
+too_many_lines = "deny"
+too_many_arguments = "deny"
+# 安全性・堅牢性
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+undocumented_unsafe_blocks = "deny"
+# パフォーマンス
+large_stack_arrays = "deny"
+large_types_passed_by_value = "warn"
+# パッケージ管理
+wildcard_dependencies = "deny"

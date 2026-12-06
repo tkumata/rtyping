@@ -13,21 +13,29 @@ use crate::domain::config::{AppConfig, ConfigLoadReport};
 use crate::domain::history::{HistoryEntry, HistoryLoadReport};
 
 pub fn load_config() -> io::Result<ConfigLoadReport> {
-    let paths = paths::config_paths()?;
+    load_config_with_paths(&paths::config_paths()?, paths::alternate_config_paths)
+}
+
+fn load_config_with_paths(
+    paths: &paths::ConfigPaths,
+    resolve_alternate: impl FnOnce() -> io::Result<Option<paths::ConfigPaths>>,
+) -> io::Result<ConfigLoadReport> {
     if paths.config_path.try_exists()? {
-        return storage::load_config_from_paths(&paths.config_path, &paths.key_path);
+        return storage::load_config_from_paths(&paths.config_path, &paths.key_path, || {
+            resolve_alternate().map(|alternate| alternate.map(|paths| paths.key_path))
+        });
     }
 
-    if let Some(alternate_paths) = paths::alternate_config_paths()?
-        && alternate_paths.config_path.try_exists()?
+    let alternate = resolve_alternate()?;
+    if let Some(paths) = &alternate
+        && paths.config_path.try_exists()?
     {
-        return storage::load_config_from_paths(
-            &alternate_paths.config_path,
-            &alternate_paths.key_path,
-        );
+        return storage::load_config_from_paths(&paths.config_path, &paths.key_path, || Ok(None));
     }
 
-    storage::load_config_from_paths(&paths.config_path, &paths.key_path)
+    storage::load_config_from_paths(&paths.config_path, &paths.key_path, || {
+        Ok(alternate.map(|paths| paths.key_path))
+    })
 }
 
 pub fn save_config(config: &AppConfig) -> io::Result<()> {

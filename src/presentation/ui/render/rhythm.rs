@@ -80,9 +80,8 @@ fn rhythm_target_line(app: &App, width: u16) -> Line<'static> {
 
 fn rhythm_marker_line(width: u16, judgement: Option<RhythmJudgement>) -> Line<'static> {
     let mut chars = vec![' '; usize::from(width)];
-    if let Ok(marker_column) = usize::try_from(RhythmSession::MARK_COLUMN)
-        && let Some(slot) = chars.get_mut(marker_column)
-    {
+    let marker_column = usize::from(RhythmSession::MARK_COLUMN);
+    if let Some(slot) = chars.get_mut(marker_column) {
         *slot = '^';
         if let Some(judgement) = judgement {
             write_text(
@@ -101,9 +100,8 @@ fn rhythm_marker_line(width: u16, judgement: Option<RhythmJudgement>) -> Line<'s
 
 fn rhythm_combo_line(width: u16, combo: usize) -> Line<'static> {
     let mut chars = vec![' '; usize::from(width)];
-    if combo >= 2
-        && let Ok(marker_column) = usize::try_from(RhythmSession::MARK_COLUMN)
-    {
+    if combo >= 2 {
+        let marker_column = usize::from(RhythmSession::MARK_COLUMN);
         write_text(&mut chars, marker_column, &format!("{combo} Combo!!"));
     }
 

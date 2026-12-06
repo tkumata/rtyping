@@ -74,8 +74,6 @@ fn read_history(path: &Path) -> io::Result<Option<Vec<u8>>> {
 
 #[cfg(test)]
 mod tests {
-    #![expect(clippy::expect_used)]
-
     use super::*;
     use crate::domain::history::HistoryMode;
 

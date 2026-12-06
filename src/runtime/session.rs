@@ -111,7 +111,7 @@ fn update_game_time(app: &mut App, started_at: &mut Option<Instant>, now: Instan
         }
         AppState::RhythmTyping => {
             let elapsed = now.duration_since(*started_at.get_or_insert(now));
-            app.update_rhythm_elapsed_seconds(elapsed.as_secs_f64());
+            app.update_rhythm_elapsed(elapsed);
             app.is_rhythm_complete()
         }
         _ => {
