@@ -1,18 +1,23 @@
 use std::env;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub(super) struct ConfigPaths {
     pub config_path: PathBuf,
     pub key_path: PathBuf,
 }
 
+impl ConfigPaths {
+    pub(super) fn in_dir(base_dir: &Path) -> Self {
+        Self {
+            config_path: base_dir.join("config.json"),
+            key_path: base_dir.join("config.key"),
+        }
+    }
+}
+
 pub(super) fn config_paths() -> io::Result<ConfigPaths> {
-    let base_dir = preferred_config_base_dir()?;
-    Ok(ConfigPaths {
-        config_path: base_dir.join("config.json"),
-        key_path: base_dir.join("config.key"),
-    })
+    Ok(ConfigPaths::in_dir(&preferred_config_base_dir()?))
 }
 
 pub(super) fn history_path() -> io::Result<PathBuf> {
@@ -30,10 +35,7 @@ pub(super) fn alternate_config_paths() -> io::Result<Option<ConfigPaths>> {
         return Ok(None);
     }
 
-    Ok(Some(ConfigPaths {
-        config_path: system_base_dir.join("config.json"),
-        key_path: system_base_dir.join("config.key"),
-    }))
+    Ok(Some(ConfigPaths::in_dir(&system_base_dir)))
 }
 
 fn preferred_config_base_dir() -> io::Result<PathBuf> {

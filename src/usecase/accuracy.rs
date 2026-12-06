@@ -1,13 +1,11 @@
-pub fn calc_accuracy(typed_count: usize, incorrects: usize) -> f64 {
+use super::count_as_f64;
+
+pub fn calc_accuracy(typed_count: usize, correct_count: usize) -> f64 {
     if typed_count == 0 {
         return 0.0;
     }
 
-    #[expect(clippy::cast_precision_loss)]
-    let typed = typed_count as f64;
-    #[expect(clippy::cast_precision_loss)]
-    let incorrect = incorrects as f64;
-    (typed - incorrect) / typed * 100.0
+    count_as_f64(correct_count) / count_as_f64(typed_count) * 100.0
 }
 
 #[cfg(test)]
@@ -16,13 +14,13 @@ mod tests {
 
     #[test]
     fn test_calc_accuracy_normal() {
-        let result = calc_accuracy(100, 8);
+        let result = calc_accuracy(100, 92);
         assert_eq!(result, 92.0);
     }
 
     #[test]
     fn test_calc_accuracy_with_misses() {
-        let result = calc_accuracy(50, 5);
+        let result = calc_accuracy(50, 45);
         assert_eq!(result, 90.0);
     }
 

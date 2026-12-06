@@ -1,5 +1,11 @@
 use super::{App, MenuItem};
 
+#[derive(Clone, Copy)]
+enum Direction {
+    Previous,
+    Next,
+}
+
 impl App {
     pub fn visible_menu_items(&self) -> Vec<MenuItem> {
         let mut items = vec![MenuItem::StartGame];
@@ -16,26 +22,31 @@ impl App {
     }
 
     pub fn move_menu_up(&mut self) {
-        self.menu_selected = self.cycle_menu_selection(-1);
+        self.menu_selected = self.cycle_menu_selection(Direction::Previous);
     }
 
     pub fn move_menu_down(&mut self) {
-        self.menu_selected = self.cycle_menu_selection(1);
+        self.menu_selected = self.cycle_menu_selection(Direction::Next);
     }
 
     pub fn select_start_game(&mut self) {
         self.menu_selected = MenuItem::StartGame;
     }
 
-    fn cycle_menu_selection(&self, delta: isize) -> MenuItem {
+    fn cycle_menu_selection(&self, direction: Direction) -> MenuItem {
         let menu_items = self.visible_menu_items();
-        #[expect(clippy::cast_possible_wrap)]
         let current_index = menu_items
             .iter()
             .position(|item| *item == self.menu_selected)
-            .unwrap_or(0) as isize;
-        let len = menu_items.len().cast_signed();
-        let next_index = (current_index + delta).rem_euclid(len) as usize;
+            .unwrap_or(0);
+        let next_index = match direction {
+            Direction::Previous => current_index
+                .checked_sub(1)
+                .unwrap_or_else(|| menu_items.len().saturating_sub(1)),
+            Direction::Next => (current_index + 1)
+                .checked_rem(menu_items.len())
+                .unwrap_or(0),
+        };
         menu_items
             .get(next_index)
             .copied()
@@ -108,6 +119,11 @@ mod tests {
     #[test]
     fn menu_navigation_skips_incomplete_provider_entries() {
         let mut app = new_app();
+
+        app.move_menu_up();
+        assert_eq!(app.menu_selected(), MenuItem::Config);
+        app.move_menu_down();
+        assert_eq!(app.menu_selected(), MenuItem::StartGame);
 
         app.move_menu_down();
         assert_eq!(app.menu_selected(), MenuItem::StartGameRhythm);

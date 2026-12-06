@@ -10,6 +10,7 @@ use crate::usecase::accuracy;
 use crate::usecase::generate_sentence::GenerationSource;
 use crate::usecase::history_stats::{self, HistoryStats};
 use crate::usecase::wpm;
+use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppState {
@@ -292,9 +293,9 @@ impl App {
         self.rhythm_session.as_ref().map_or(0, RhythmSession::combo)
     }
 
-    pub fn update_rhythm_elapsed_seconds(&mut self, elapsed_seconds: f64) {
+    pub fn update_rhythm_elapsed(&mut self, elapsed: Duration) {
         if let Some(session) = &mut self.rhythm_session {
-            session.set_elapsed_seconds(elapsed_seconds);
+            session.set_elapsed(elapsed);
         }
     }
 
@@ -377,7 +378,7 @@ impl App {
     }
 
     pub fn accuracy(&self) -> f64 {
-        accuracy::calc_accuracy(self.typed_count(), self.incorrects())
+        accuracy::calc_accuracy(self.typed_count(), self.correct_count())
     }
 
     pub fn result_wpm(&self) -> f64 {
@@ -393,11 +394,11 @@ impl App {
     }
 
     fn wpm_at(&self, elapsed: i32) -> f64 {
-        wpm::calc_wpm(
-            self.typed_count(),
-            elapsed,
-            i32::try_from(self.incorrects()).unwrap_or(i32::MAX),
-        )
+        wpm::calc_wpm(self.correct_count(), elapsed)
+    }
+
+    fn correct_count(&self) -> usize {
+        self.typed_count().saturating_sub(self.incorrects())
     }
 
     pub fn record_wpm_snapshot(&mut self) {
@@ -422,7 +423,7 @@ impl App {
         let sample = if should_zero {
             0
         } else {
-            rounded_wpm_sample(self.current_wpm())
+            wpm::rounded_wpm_sample(self.correct_count(), self.timer)
         };
         self.wpm_history.push(sample);
         if self.wpm_history.len() > MAX_WPM_HISTORY {
@@ -431,9 +432,4 @@ impl App {
         }
         self.last_wpm_sample = Some(sample_key);
     }
-}
-
-#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn rounded_wpm_sample(current_wpm: f64) -> u64 {
-    current_wpm.round().clamp(0.0, f64::from(u32::MAX)) as u64
 }

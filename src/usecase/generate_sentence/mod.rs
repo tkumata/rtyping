@@ -47,7 +47,6 @@ fn target_character_count(text_scale: usize) -> io::Result<usize> {
 
 #[cfg(test)]
 mod tests {
-    #![expect(clippy::expect_used)]
     use super::*;
     use serde_json::{Value, json};
     use std::io::{BufRead, BufReader, Read, Write};

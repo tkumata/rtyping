@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NoteState {
     Pending,
@@ -49,14 +51,17 @@ pub struct RhythmSession {
     miss: usize,
     combo: usize,
     last_judgement: Option<RhythmJudgement>,
-    elapsed_seconds: f64,
+    travel_subcolumns: i128,
     speed: u8,
 }
 
 impl RhythmSession {
-    pub const MARK_COLUMN: i16 = 3;
-    pub const HIT_TOLERANCE_COLUMNS: f64 = 0.75;
-    const INITIAL_GAP_COLUMNS: f64 = 12.0;
+    pub const MARK_COLUMN: u16 = 3;
+    // Keep the same precision as Duration at one column per second.
+    const SUBCOLUMNS_PER_COLUMN: i128 = 1_000_000_000;
+    const OK_DISTANCE: i128 = 3 * Self::SUBCOLUMNS_PER_COLUMN / 4;
+    const HIT_DISTANCE: i128 = Self::SUBCOLUMNS_PER_COLUMN / 4;
+    const INITIAL_GAP_COLUMNS: i128 = 12;
 
     pub fn new(target: &str, speed: u8) -> Self {
         let notes = build_notes(target);
@@ -69,13 +74,15 @@ impl RhythmSession {
             miss: 0,
             combo: 0,
             last_judgement: None,
-            elapsed_seconds: 0.0,
+            travel_subcolumns: 0,
             speed,
         }
     }
 
-    pub fn set_elapsed_seconds(&mut self, elapsed_seconds: f64) {
-        self.elapsed_seconds = elapsed_seconds.max(0.0);
+    pub fn set_elapsed(&mut self, elapsed: Duration) {
+        let elapsed_nanos = i128::from(elapsed.as_secs()) * Self::SUBCOLUMNS_PER_COLUMN
+            + i128::from(elapsed.subsec_nanos());
+        self.travel_subcolumns = elapsed_nanos * i128::from(self.speed);
         self.mark_passed_notes_missed();
     }
 
@@ -115,14 +122,16 @@ impl RhythmSession {
     }
 
     pub fn visible_chars(&self, width: u16) -> Vec<(u16, char)> {
-        let width = i16::try_from(width).unwrap_or(i16::MAX);
         self.notes
             .iter()
             .filter(|note| note.state == NoteState::Pending)
             .filter_map(|note| {
-                let column = rounded_column(self.note_column(note))?;
-                (column >= Self::MARK_COLUMN && column < width)
-                    .then_some((u16::try_from(column).ok()?, note.ch))
+                let position = self.note_position(note);
+                let column = u16::try_from(
+                    (position + Self::SUBCOLUMNS_PER_COLUMN / 2) / Self::SUBCOLUMNS_PER_COLUMN,
+                )
+                .ok()?;
+                (column >= Self::MARK_COLUMN && column < width).then_some((column, note.ch))
             })
             .collect()
     }
@@ -170,12 +179,10 @@ impl RhythmSession {
             .enumerate()
             .filter(|(_, note)| note.state == NoteState::Pending && note.ch == ch)
             .filter_map(|(index, note)| {
-                let distance = (self.note_column(note) - f64::from(Self::MARK_COLUMN)).abs();
-                judgement_for_distance(distance).map(|judgement| (index, distance, judgement))
+                let distance = self.note_offset_from_marker(note).abs();
+                Self::judgement_for_distance(distance).map(|judgement| (index, distance, judgement))
             })
-            .min_by(|(_, left_distance, _), (_, right_distance, _)| {
-                left_distance.total_cmp(right_distance)
-            })
+            .min_by_key(|(_, distance, _)| *distance)
             .map(|(index, _, judgement)| (index, judgement))
     }
 
@@ -185,9 +192,7 @@ impl RhythmSession {
             .iter()
             .enumerate()
             .filter(|(_, note)| note.state == NoteState::Pending)
-            .filter(|(_, note)| {
-                self.note_column(note) < f64::from(Self::MARK_COLUMN) - Self::HIT_TOLERANCE_COLUMNS
-            })
+            .filter(|(_, note)| self.note_offset_from_marker(note) < -Self::OK_DISTANCE)
             .map(|(index, _)| index)
             .collect::<Vec<_>>();
 
@@ -201,21 +206,23 @@ impl RhythmSession {
         }
     }
 
-    fn note_column(&self, note: &RhythmNote) -> f64 {
-        Self::INITIAL_GAP_COLUMNS + f64::from(note.lane_position)
-            - self.elapsed_seconds * f64::from(self.speed)
+    fn note_position(&self, note: &RhythmNote) -> i128 {
+        (Self::INITIAL_GAP_COLUMNS + i128::from(note.lane_position)) * Self::SUBCOLUMNS_PER_COLUMN
+            - self.travel_subcolumns
     }
-}
 
-fn judgement_for_distance(distance: f64) -> Option<RhythmJudgement> {
-    const HIT_DISTANCE_COLUMNS: f64 = 0.25;
+    fn note_offset_from_marker(&self, note: &RhythmNote) -> i128 {
+        self.note_position(note) - i128::from(Self::MARK_COLUMN) * Self::SUBCOLUMNS_PER_COLUMN
+    }
 
-    if distance <= HIT_DISTANCE_COLUMNS {
-        Some(RhythmJudgement::Hit)
-    } else if distance <= RhythmSession::HIT_TOLERANCE_COLUMNS {
-        Some(RhythmJudgement::Ok)
-    } else {
-        None
+    fn judgement_for_distance(distance: i128) -> Option<RhythmJudgement> {
+        if distance <= Self::HIT_DISTANCE {
+            Some(RhythmJudgement::Hit)
+        } else if distance <= Self::OK_DISTANCE {
+            Some(RhythmJudgement::Ok)
+        } else {
+            None
+        }
     }
 }
 
@@ -245,19 +252,10 @@ fn note_gap(source_position: usize, ch: char) -> u32 {
     1 + (source_position.wrapping_mul(7).wrapping_add(char_value) % 8)
 }
 
-fn rounded_column(value: f64) -> Option<i16> {
-    let rounded = value.round();
-    if rounded < f64::from(i16::MIN) || rounded > f64::from(i16::MAX) {
-        return None;
-    }
-
-    #[expect(clippy::cast_possible_truncation)]
-    Some(rounded as i16)
-}
-
 #[cfg(test)]
 mod tests {
     use super::{RhythmJudgement, RhythmSession, build_notes};
+    use std::time::Duration;
 
     #[test]
     fn generated_note_gaps_are_not_constant() {
@@ -277,16 +275,38 @@ mod tests {
     #[test]
     fn spaces_are_not_input_targets() {
         let mut session = RhythmSession::new("a b", 2);
-        session.set_elapsed_seconds(3.0);
+        session.set_elapsed(Duration::from_millis(3000));
 
         assert_eq!(session.push_char(' '), RhythmJudgement::Miss);
         assert_eq!(session.stats().miss, 1);
     }
 
     #[test]
+    fn visible_note_rounds_at_half_a_column_and_respects_width() {
+        let mut session = RhythmSession::new("a", 2);
+        session.set_elapsed(Duration::from_millis(5250));
+        assert_eq!(session.visible_chars(5), vec![(4, 'a')]);
+        assert_eq!(session.visible_chars(4), [] as [(u16, char); 0]);
+
+        session.set_elapsed(Duration::from_millis(5250) + Duration::from_nanos(1));
+        assert_eq!(session.visible_chars(4), vec![(3, 'a')]);
+    }
+
+    #[test]
+    fn late_note_is_missed_only_after_the_tolerance_boundary() {
+        let mut session = RhythmSession::new("a", 2);
+        session.set_elapsed(Duration::from_millis(5875));
+        assert!(!session.is_complete());
+
+        session.set_elapsed(Duration::from_millis(5875) + Duration::from_nanos(1));
+        assert!(session.is_complete());
+        assert_eq!(session.last_judgement(), Some(RhythmJudgement::Miss));
+    }
+
+    #[test]
     fn exact_note_within_inner_tolerance_is_hit() {
         let mut session = RhythmSession::new("a", 2);
-        session.set_elapsed_seconds(5.5);
+        session.set_elapsed(Duration::from_millis(5500));
 
         assert_eq!(session.push_char('a'), RhythmJudgement::Hit);
         let stats = session.stats();
@@ -302,7 +322,7 @@ mod tests {
     #[test]
     fn outer_tolerance_match_is_ok() {
         let mut session = RhythmSession::new("a", 2);
-        session.set_elapsed_seconds(5.2);
+        session.set_elapsed(Duration::from_millis(5200));
 
         assert_eq!(session.push_char('a'), RhythmJudgement::Ok);
         let stats = session.stats();
@@ -316,10 +336,10 @@ mod tests {
     #[test]
     fn hit_and_ok_increment_combo() {
         let mut session = RhythmSession::new("a b", 2);
-        session.set_elapsed_seconds(5.5);
+        session.set_elapsed(Duration::from_millis(5500));
         assert_eq!(session.push_char('a'), RhythmJudgement::Hit);
 
-        session.set_elapsed_seconds(7.7);
+        session.set_elapsed(Duration::from_millis(7700));
         assert_eq!(session.push_char('b'), RhythmJudgement::Ok);
 
         assert_eq!(session.combo(), 2);
@@ -328,7 +348,7 @@ mod tests {
     #[test]
     fn input_miss_resets_combo() {
         let mut session = RhythmSession::new("a b", 2);
-        session.set_elapsed_seconds(5.5);
+        session.set_elapsed(Duration::from_millis(5500));
         assert_eq!(session.push_char('a'), RhythmJudgement::Hit);
         assert_eq!(session.combo(), 1);
 
@@ -340,7 +360,7 @@ mod tests {
     #[test]
     fn passed_note_is_missed() {
         let mut session = RhythmSession::new("a", 2);
-        session.set_elapsed_seconds(6.5);
+        session.set_elapsed(Duration::from_millis(6500));
 
         assert!(session.is_complete());
         assert_eq!(session.stats().miss, 1);
@@ -351,11 +371,11 @@ mod tests {
     #[test]
     fn passed_note_resets_combo() {
         let mut session = RhythmSession::new("a b", 2);
-        session.set_elapsed_seconds(5.5);
+        session.set_elapsed(Duration::from_millis(5500));
         assert_eq!(session.push_char('a'), RhythmJudgement::Hit);
         assert_eq!(session.combo(), 1);
 
-        session.set_elapsed_seconds(9.0);
+        session.set_elapsed(Duration::from_millis(9000));
 
         assert_eq!(session.combo(), 0);
         assert_eq!(session.stats().miss, 1);

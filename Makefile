@@ -2,7 +2,7 @@ fmt-check:
 	cargo fmt --check
 
 lint:
-	cargo clippy --all-targets -- -D warnings
+	cargo clippy --all-targets --all-features -- -D warnings
 
 test:
 	cargo test --all-features
