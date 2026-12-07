@@ -1,84 +1,202 @@
-# 設計 (DESIGN)
+# 設計 (Design)
 
-## 外部 API 生成プロンプト
+## 1. 設計概要
 
-- Groq は `build_prompt` で生成したプロンプトを使う。
-- `build_prompt` は目標文字数、variation seed、日常的な場面カテゴリを含める。
-- variation seed と場面カテゴリはリクエストごとに生成し、Config には保存しない。
-- API 側の出力トークン上限は追加せず、最終文字数は既存の正規化処理で制御する。
+`rtyping` は Rust 製の TUI アプリである。入力判定、計測、集計を端末描画やファイル操作から分ける。
+画面をまたぐ状態遷移と I/O の呼び出し順序はランタイムが管理する。
 
-## Config 入力編集
+## 2. アーキテクチャ
 
-- Config 画面では、`Up` / `Down` / `Tab` が編集対象フィールドを移動する。
-- 文字列フィールドでは、`Left` / `Right` がフィールド内の入力位置を移動する。
-- 文字入力は現在入力位置へ挿入し、`Backspace` は現在入力位置の直前の文字を削除する。
-- フィールド移動時は、移動先フィールドの末尾へ入力カーソルを置く。
-- 編集値は下書きに保存する。保存が成功した場合に実行中の設定を更新し、`Esc` の場合は下書きを破棄する。
-- API key 欄は実値を保持したまま、描画時だけ実文字数と同じ長さの `*` に置き換える。
-- `SoundEnabled` は Space トグル専用の非文字列フィールドとして扱い、文字列編集操作では変更しない。
+- `main` は起動時の設定と履歴の読み込み、端末と音声の初期化、終了時の端末復元を担当する。
+- `runtime` は端末イベント、経過時間、出題文の生成結果を処理する。
+- `presentation` は画面状態、描画、音声を担当する。
+- `usecase` は出題文生成、WPM、正確率、履歴集計を担当する。
+- `domain` は設定、履歴、通常入力とリズム入力のデータと規則を持つ。
+- `config` は設定、暗号鍵、履歴のファイル I/O を担当する。
 
-## 設定保存
+## 3. コンポーネント設計
 
-- 保存先は優先パスの `~/.config/rtyping/` 配下を使う。
-- `config.json` の `groq` セクションに URL、モデル、暗号化済み API key を保存する。旧設定の `google` セクションは読み飛ばす。
-- `config.json` の `game` セクションにタイムアウト、テキスト量、周波数、サウンド設定、リズムモード速度を保存する。古い設定ファイルでリズムモード速度がない場合は既定値 2 を使う。
-- `config.key` は別ファイルで管理し、起動時は優先パスと互換パスの候補を順に試す。
-- 旧 AEAD ラベルと旧 XOR 形式の API key も復元対象に含める。
-- `history.json` には Timed セッションの成績履歴を保存する。
-- `history.json` が存在しない場合は、履歴が空であるものとして扱う。ファイルが壊れている場合も履歴が空であるものとして扱い、警告を表示する。
+### `runtime::run_app`
 
-## 開発環境設定
+- 責務はイベントループと状態遷移。
+- 入力は端末イベント、経過時間、生成結果。
+- 出力は画面更新、保存、音声の指示。
+- 依存先は `presentation`、`config`、`usecase`。
 
-- 最低 Rust バージョンは `Cargo.toml` の `rust-version = "1.100"` で示す。開発環境は最新版へ追従し、`rust-toolchain.toml` による固定は行わない。
-- `Cargo.toml` の `[lints.cargo]` で `unused_dependencies = "deny"` を設定する。
-- `Cargo.toml` の `[lints.clippy]` は Cargo 標準の lint 設定として維持する。
-- エディタ拡張のスキーマが Cargo の lint テーブルに追従していない場合は、`.vscode/settings.json` の TOML 検証設定で対象診断を抑制する。
-- manifest 構文の確認は `cargo metadata --no-deps --format-version 1` を用いる。
+### `presentation::ui::app::App`
 
-## リリース自動化
+- 責務は画面状態とセッションの管理。
+- 入力は設定、生成結果、入力、経過時間。
+- 出力は描画に必要な状態、保存用の成績。
+- 依存先は `domain`、`usecase`。
 
-- `.github/workflows/version-check.yml` は `Cargo.toml` の package version を Release の source of truth とする。
-- `check-version` job は現在 version と直前コミットの version を比較し、変更時だけ後続 job を実行させる。
-- PR では Linux と macOS で `make check` を実行する。
-- Release 前検証 job は `make check` と `make build` を実行し、lint 抑制や warning 回避ではなく現行の品質ゲートをそのまま使う。
-- OS 別 build job は `cargo build --release --target ...` と成果物 upload だけを担当し、GitHub Release は作成しない。
-- 単一の release job が全 artifact を download し、`RELEASE_NOTES.md` を生成して `softprops/action-gh-release` に渡す。
-- リリースノートは Git の前回 version tag から現在 commit までの commit subject を含め、成果物名を列挙する。
-- Release 作成を matrix job から分離することで、同じ tag / Release に対する並列書き込みを避ける。
+### `presentation::ui::render`
 
-## テスト方針
+- 責務は TUI の描画。
+- 入力は `App` の状態。
+- 出力は描画バッファ、Stats のボタン領域。
+- 依存先は `ratatui`。
 
-- `src/usecase/wpm.rs`
-  - 計算式の正常系と境界値を固定する。
-- `src/presentation/ui/app/typing.rs`
-  - WPM 履歴がセッション開始時に初期化され、入力や経過時間更新に応じて追記されることを固定する。
-- `src/presentation/ui/render/result.rs`
-  - 結果画面のレイアウトが指標領域と WPM グラフ領域を両立できることを確認する。
-- accuracy 計算ロジック
-  - 正常系と `typed_count = 0` の境界値を固定する。
-- `src/presentation/ui/app/typing.rs`
-  - 総入力数が `Backspace` で減らないことを固定する。
-- `src/usecase/generate_sentence.rs`
-  - ローカル生成、URL 組み立て、設定不足時の失敗、外部 API 用プロンプト、正規化処理を確認する。
-- `src/config/mod.rs`
-  - 公開入口の設定ロード・保存を確認する。
-- `src/config/storage.rs`
-  - 保存往復、鍵欠損、鍵破損、旧形式互換、壊れた JSON を確認する。
-- `src/runtime/input/config_screen.rs`
-  - Config 入力受理ルールを固定する。
-- `src/runtime/input/gameplay.rs`
-  - プロバイダ設定選択、生成結果反映、ゲーム進行中の状態遷移を固定する。`Practice Mode`、`timeout=0`、モードごとの入力判定、`Esc` 復帰の挙動もここで固定する。
-- `src/runtime/session.rs`
-  - イベントループと状態更新の接続点を固定する。タイマー更新に伴う WPM 履歴反映もここで確認する。
-- リズムモード
-  - 速度設定の境界値、メニュー遷移、Local 生成経路、時間経過による表示位置、入力許容幅、通過 miss、結果指標分離を確認する。
-- `src/usecase/history_stats.rs`
-  - 自己ベスト、平均、直近10回、頻出ミス文字の集計を固定する。
-- `src/config/history_storage.rs`
-  - 履歴ファイルの missing / broken / save round trip を確認する。
-- `src/runtime/input/menu.rs`
-  - Help 表示中は通常メニュー確定を実行せず、`Esc` で Help だけを閉じる状態遷移を確認する。
-- `src/runtime/input/stats.rs`
-  - `Enter` / `Esc` が Stats 画面から Menu へ戻る状態遷移を確認する。
-- `src/presentation/ui/render/menu.rs`、`src/presentation/ui/render/loading.rs`、`src/presentation/ui/render/stats.rs`
-  - `TestBackend` の描画バッファから主要文言を確認し、実際の TUI 出力に近い粒度で回帰を検出する。
+### `presentation::audio::Audio`
+
+- 責務は BGM と打鍵音の再生。
+- 入力は起動時の設定、正答と周波数。
+- 出力は音声出力。
+- 依存先は `rodio`。
+
+### `usecase::generate_sentence`
+
+- 責務は生成元の切り替えと正規化。
+- 入力は生成元、テキスト量、プロバイダ設定。
+- 出力は出題文または I/O エラー。
+- 依存先は `domain`、サンプル、Groq API。
+
+### `usecase::history_stats`
+
+- 責務は成績履歴の集計。
+- 入力は `HistoryEntry` の列。
+- 出力は `HistoryStats`。
+- 依存先は `domain`。
+
+### `config`
+
+- 責務は設定と履歴の永続化。
+- 入力は設定の下書き、成績、読み込み・リセット要求。
+- 出力は保存結果、読み込み結果、警告。
+- 依存先は `domain`、ファイルシステム。
+
+## 4. モジュール構成
+
+| パス | 主な内容 |
+| --- | --- |
+| `src/main.rs` | 起動、終了、端末復元 |
+| `src/runtime/session.rs`、`src/runtime/input/` | イベントループ、画面別の入力、生成スレッド |
+| `src/presentation/ui/app/`、`src/presentation/ui/render/` | 画面状態、設定の下書き、描画 |
+| `src/domain/` | `TypingSession`、`RhythmSession`、設定と履歴の型 |
+| `src/usecase/` | 生成、WPM と正確率の計算、履歴集計 |
+| `src/config/` | パス解決、設定と履歴の読み書き、暗号化 |
+
+## 5. 依存関係
+
+- `crossterm` は入力と端末制御を担当する。`ratatui` は描画を担当する。
+- `reqwest` による同期 HTTP リクエストは、Groq プロバイダに閉じる。
+- `serde` と `serde_json` は保存形式と API の JSON を扱う。`ring` は API Key の暗号化を担当する。
+- 最低 Rust バージョンは `Cargo.toml` の `rust-version` で示す。
+  開発環境は最新版に追従する。ツールチェーンを固定するファイルは設けない。
+- Cargo の lint 設定を正とする。`.vscode/settings.json` はエディタ側の TOML 検証を調整する。
+  manifest の解釈は `cargo metadata --no-deps --format-version 1` で確認する。
+
+## 6. データ設計
+
+- `AppConfig` は Groq の `ProviderConfig` と `GameSettings` を保持する。
+- 設定は `config.json` の `groq` と `game` に保存する。鍵は `config.key` に保存する。
+- `history.json` は通常モードの `HistoryEntry` を保存順で保持する JSON 配列である。
+- 優先設定ディレクトリは絶対パスの `XDG_CONFIG_HOME` 配下の `rtyping` とする。
+  該当する値がなければ `~/.config/rtyping/` を使う。
+  ホームディレクトリが取得できない場合は OS の設定ディレクトリを使う。
+- 旧設定を読み込むときは、OS の設定ディレクトリにある互換パスも候補にする。
+  保存と履歴の読み込みには優先設定ディレクトリを使う。
+- 保存形式と互換条件は [データ仕様](SPECIFICATIONS.md#6-データ仕様) と
+  [互換性](SPECIFICATIONS.md#9-互換性) を参照する。
+
+## 7. インターフェース設計
+
+- ランタイムは `generate(text_scale, source, provider_config)` で出題文を取得する。
+- ランタイムは `save_config`、`append_history`、`reset_history` を通してファイルを更新する。
+- Stats の描画は `HistoryStats` の集計値を使う。座標は描画結果から得たボタン領域で判定する。
+- `RUN-077` の集計と表示は `HistoryStats` を境界とする。
+  履歴形式と集計定義を維持し、Stats の表示を描画層で実装する。
+- Groq の `build_prompt` は、目標文字数、variation seed、場面カテゴリを使う。
+  seed と場面をリクエストごとに生成する。保存する設定には含めない。
+  最終文字数は生成元に共通の正規化処理で制御する。
+
+## 8. 処理フロー
+
+1. `main` は設定と履歴を読み込み、端末と音声を初期化する。
+2. ユーザがプレイモードを選ぶと、ランタイムが Loading に切り替え、出題文を生成する。
+3. 生成結果が届くと、ランタイムは Typing または RhythmTyping を開始する。
+4. 端末入力と経過時間でセッションを更新する。画面の切り替え時は表示と差分描画用のバッファを消去する。
+5. セッションが完了すると Result を開く。通常モードでは Result に進む前に成績を追記する。
+6. Stats は読み込み済みの履歴を集計する。リセットが成功すると、画面内の履歴を空にする。
+7. 終了時に端末の入力モード、画面、マウス捕捉、カーソルを復元する。
+
+### リリース自動化
+
+- `version-check.yml` は `Cargo.toml` の package version を直前コミットと比較する。
+  変更時だけ後続ジョブを実行する。
+- Release の前に `make check` と `make build` を実行する。PR では Linux と macOS で
+  `make check` を実行する。
+- OS 別ジョブは `cargo build --locked --release --target` でビルドし、成果物をアップロードする。
+- 単一のジョブが全成果物を収集する。前回のバージョンタグから現在のコミットまでの変更履歴を含む
+  `RELEASE_NOTES.md` を生成し、`softprops/action-gh-release` に渡す。
+- Release 作成後に公開済み Release の保持処理を実行する。対象の判定と失敗時の動作は `REL-011` に従う。
+
+## 9. 状態管理
+
+- `App` は `AppState`、選択位置、Help の表示状態、設定の下書き、履歴を保持する。
+- 通常モードと Practice Mode は `TypingSession` を使う。Rhythm Mode は `RhythmSession` を使う。
+- WPM 履歴はラウンドの開始時に初期化する。終了時の内容は通常モードと Practice Mode の Result で再利用する。
+- Config では編集値を下書きに置く。フィールドを移動すると、移動先の末尾にカーソルを置く。
+  保存に成功すると設定を適用する。Esc を押すと下書きを破棄する。
+- `RUN-028`、`RUN-042`、`RUN-046` に対応する現在文字の強調、メニューの選択マーカー、
+  出題文の余白は描画層で決める。入力判定、画面遷移、WPM 履歴は既存の状態を使う。
+- 画面の遷移条件は [状態の仕様](SPECIFICATIONS.md#4-状態) を参照する。
+
+## 10. エラー処理
+
+- 起動時に設定を読み込めない場合は、エラーを表示し、既定の設定で起動する。
+  復号だけに失敗した場合は、非秘密情報を復元し、API Key を空にする。
+- 破損した履歴は警告付きの空の履歴として読み込む。追記する場合は破損データを先に退避する。
+- Groq リクエストには接続 5 秒、全体 20 秒のタイムアウトを設ける。
+  生成が失敗すると Menu に戻り、エラーを表示する。再実行はユーザがメニューから選ぶ。
+- 設定、成績の追記、履歴リセットの保存エラーは画面に表示する。
+  画面内の設定と履歴は保存の成功後に更新する。
+- イベントループの I/O エラーは起動側へ返す。端末の復元失敗は標準エラーに出力する経路も持つ。
+
+## 11. 並行処理
+
+- 出題文生成はワーカースレッドで行う。イベントループはチャネルから結果を受け取る。
+  Loading を中断した場合は受信側を破棄する。
+- 成績の追記とリセットは同じファイルロックを取得する。追記ではロック取得後に保存済みの履歴を読み直す。
+- 設定と履歴は、同じディレクトリ内の一時ファイルへ書き込み、同期後の名前変更で置き換える。
+
+## 12. セキュリティ設計
+
+- API Key は ChaCha20-Poly1305 で暗号化する。暗号文と nonce を保存し、鍵は別ファイルで管理する。
+- Unix で設定、鍵、履歴の書き込み用ファイルを新規作成するときは、モード `0600` を指定する。
+- Config の描画は API Key を同じ文字数の `*` で置き換える。
+
+## 13. ログ・監視
+
+- 起動時の設定、履歴、音声の警告はステータスメッセージとして表示する。
+- 生成や保存の失敗は操作に対応する画面で表示する。
+- リリース自動化の検証、配布、保持処理の失敗は GitHub Actions のジョブ結果で確認する。
+
+## 14. テスト容易性
+
+- `cargo test` では計算、設定と鍵の復元、履歴の読み書き、画面遷移、描画を確認する。
+- `src/usecase/wpm.rs` と `src/usecase/accuracy.rs` で計算の通常値と境界値を確認する。
+- `src/usecase/generate_sentence/` で Local 生成、Groq のリクエスト、設定不足、プロンプト、正規化を確認する。
+- `src/config/` で設定保存、旧形式、鍵欠損・破損、履歴の欠損・破損、保存と読み込みの往復を確認する。
+- `src/runtime/` で Help 表示中の入力、Config 編集、Stats の戻り操作、
+  モードごとの開始・終了条件、WPM の時間更新を確認する。
+- `src/domain/rhythm.rs` と Rhythm Mode の入力・描画テストで、速度、判定、通過ミス、コンボ、結果指標を確認する。
+- `src/presentation/ui/render/` の `TestBackend` で、各画面の文言、色、配置と操作案内を確認する。
+  - `RUN-068` は Menu の項目、選択マーカー、操作案内の描画を確認する。
+  - `RUN-069` は Loading の生成元と待機文言の描画を確認する。
+  - `RUN-070` は履歴が空の場合の Stats の文言と戻り操作の案内を確認する。
+  - `RUN-071` は Help を表示中の Enter が無効で、Esc が Help だけを閉じることを確認する。
+  - `RUN-072` は Stats の Enter と Esc が Menu に戻ることを確認する。
+- Typing と Result では、折り返し後の強調、本文とグラフの領域、WPM 履歴と無入力時の更新を確認する。
+  Typing の入力テストでは、Backspace で総入力数が減らないことも確認する。
+- Stats の描画バッファでは、`Frequent Misses` の棒の最小・中間・最大の文字数、ラベル、件数、行の整列を確認する。
+- Unix の端末復元テストでは、画面、マウス捕捉、カーソルを戻すコマンドと書き込みエラーの返却を確認する。
+- `RUN-026` に従い、Rust のテストモジュールは原則としてファイル末尾に置く。
+  `clippy::items_after_test_module` の警告は lint で検出する。
+- リリース保持処理は模擬データと模擬 API で対象選定、削除の呼び出し、失敗の伝達を確認する。
+- 既定の検証は `make check` と `make build` を使用する。
+
+## 15. 未決事項
+
+- `Frequent Misses` の文字幅と列の整列は実端末で確認する。確認条件は
+  [仕様の未決事項](SPECIFICATIONS.md#10-未決事項) を参照する。
