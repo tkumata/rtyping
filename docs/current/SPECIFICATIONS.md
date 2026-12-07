@@ -300,27 +300,6 @@
   - `Stats` 画面に KPI、Recent 10 WPM、Frequent Misses、戻り操作案内が描画されること
   - 履歴が空の場合、`Stats` 画面に履歴がないことを伝えるメッセージと、タイトル画面へ戻る方法が表示されること
 
-## Tooling
-
-- `TOOL-001`
-  - `Cargo.toml` の `[lints.clippy]` は Cargo が読み込める形式を維持する。
-- `TOOL-002`
-  - VS Code の TOML スキーマ検証が Cargo の lint テーブルを誤検出する場合は、manifest の lint 強度を下げずにエディタ検証設定で解消する。
-- `TOOL-003`
-  - 診断解消後も `cargo metadata --no-deps --format-version 1` で manifest が読めることを確認する。
-- `TOOL-004`
-  - Stop hook の検証対象は `*.rs`、`Cargo.toml`、`Cargo.lock`、`build.rs`、`rust-toolchain`、`rust-toolchain.toml`、`.cargo/**` とする。
-- `TOOL-005`
-  - 対象ファイルの tracked / untracked の内容から fingerprint を算出し、最後に build まで成功した fingerprint と一致する場合は検証を省略する。
-- `TOOL-006`
-  - check 成功時の fingerprint と Stop 時点の fingerprint が異なる場合、build を実行せず check を再実行する。
-- `TOOL-007`
-  - Codex と Copilot の hook 設定は dispatcher を介さず、PreToolUse は `pre_tool_guard.sh`、Stop は `verify_pipeline.sh` を直接実行する。
-- `TOOL-008`
-  - ソースビルドには Rust 1.100 以上を必要とする。開発環境、CI、Dev Container は最新版へ追従し、ツールチェーンのバージョンは固定しない。
-- `TOOL-009`
-  - Cargo の `unused_dependencies` lint を `deny` に設定する。
-
 ## Release Automation
 
 - `REL-001`
@@ -381,7 +360,3 @@
 - 実表示：macOS / Linux / Windows で端末名・バージョン、フォント名、画面サイズを記録し、通常幅と狭い幅で四角の隙間、文字欠落、列ずれ、追加の表示切れを確認する。
 - 自動検証だけで実表示を成功扱いしない。Linux / Windows が未確認の場合、クロスプラットフォームの受け入れ条件は未達成として残す。
 - 実端末で四角が接する、または幅がずれる場合は、文字置換案を受け入れ済みにせず、確認結果に基づき案を見直す。
-
-### Open Questions
-
-- Linux / Windows で受け入れ確認に使用する端末・フォントの組み合わせはどれか。macOS を含め現在は実表示未確認。
