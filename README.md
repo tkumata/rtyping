@@ -164,13 +164,13 @@ The test suite includes unit tests, runtime input state-transition tests, and `r
 
 ## Release Automation
 
-`Cargo.toml` の package version を更新して `main` に push すると、`version-check.yml` がリリース処理を実行します。
+When the package version in `Cargo.toml` is updated and pushed to `main`, `version-check.yml` runs the release process.
 
-- Release tag は `v<version>` 形式です
-- Release 前に `make check` と `make build` を実行します
-- Linux と macOS の release build を GitHub Actions artifact として集約します
-- GitHub Release は単一 job で1回だけ作成します
-- リリースノートには version、変更履歴、配布成果物一覧を含めます
+- Release tags follow the `v<version>` format.
+- Run `make check` and `make build` before creating a release.
+- Collect Linux and macOS release builds as GitHub Actions artifacts.
+- Create a GitHub Release only once in a single job.
+- Include the version, changelog, and list of distribution artifacts in the release notes.
 
 ## License
 
@@ -191,7 +191,3 @@ For Windows x86_64 GNU:
 rustup target add x86_64-pc-windows-gnu
 cargo build --release --target=x86_64-pc-windows-gnu
 ```
-
-## Harness Engineering
-
-Codex CLI と Copilot CLI 向けにハーネスを導入しています。Stop hook は Rust 関連ファイルの変更時だけ `make check` と `make build` を実行し、同じ変更 fingerprint の再検証を避けます。
