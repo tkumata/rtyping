@@ -4,7 +4,7 @@ mod menu;
 mod stats;
 
 use crossterm::event::{KeyEvent, MouseButton, MouseEvent, MouseEventKind};
-use ratatui::layout::Position;
+use ratatui::layout::{Position, Rect};
 use std::sync::mpsc;
 
 use crate::presentation::ui::app::{App, AppState};
@@ -19,9 +19,10 @@ pub(super) fn handle_key_event(
     app: &mut App,
     job: &mut Option<GenerationJob>,
     audio: &mut Audio,
+    area: Rect,
 ) {
     match app.state() {
-        AppState::Menu => menu::handle_menu_input(key, app, job),
+        AppState::Menu => menu::handle_menu_input(key, app, job, area),
         AppState::Config => config_screen::handle_config_input(key, app),
         AppState::Stats | AppState::StatsResetConfirmation => stats::handle_stats_input(key, app),
         AppState::Loading => gameplay::handle_loading_input(key, app, job),

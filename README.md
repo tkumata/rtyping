@@ -35,6 +35,8 @@ cargo run
 
 Building from source requires Rust 1.100 or later. Development follows the latest stable Rust; the toolchain is not pinned.
 
+Install Pandoc and GNU groff before building. On macOS, use `brew install pandoc groff`. On Debian or Ubuntu, use `sudo apt-get install pandoc groff`. The built executable includes the formatted help and runs without either tool.
+
 ```shell
 cargo install --path .
 ~/.cargo/bin/rtyping

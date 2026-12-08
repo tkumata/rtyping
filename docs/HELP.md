@@ -1,8 +1,22 @@
-# R-Typing Help
+---
+title: RTYPING(1)
+---
 
-## Keyboard Shortcuts
+# NAME
 
-### Title Screen
+**rtyping** - practice typing in a terminal
+
+# SYNOPSIS
+
+**rtyping**
+
+# DESCRIPTION
+
+Choose *Practice Mode* for accuracy, *Rhythm Mode* to type in time, or a play mode to measure speed and accuracy.
+
+# Keyboard Shortcuts
+
+## Title Screen
 
 - **Up / Down**: Select visible title menu entries. `Rhythm Mode` is always available. `Play with GroqCloud Generation` appears only when the Groq settings are complete.
 - **Enter**: Confirm selection
@@ -12,7 +26,7 @@
 - **Esc**: Quit (or close help)
 - **Ctrl+c**: Quit
 
-### Config Screen
+## Config Screen
 
 - **Up / Down**: Move focused field
 - **Backspace**: Delete last character
@@ -20,7 +34,7 @@
 - **Enter**: Save configuration
 - **Esc**: Discard edits and return to the title screen
 
-### Rhythm Mode
+## Rhythm Mode
 
 - Type non-space characters when they reach the `^` mark
 - The header shows the latest `Hit`, `OK`, or `Miss` judgement
@@ -30,24 +44,24 @@
 - Spaces are timing gaps and are not typed
 - `RhythmSpeed` controls the flow speed from `1` to `5` characters per second
 
-### Typing Screen
+## Typing Screen
 
 - In normal play, incorrect keystrokes advance one character. In Practice Mode, only a correct keystroke advances.
 - **Backspace**: Delete last character
 - **Esc**: Return to title screen
 - **Ctrl+c**: Quit
 
-### Result Screen
+## Result Screen
 
 - Review the current session result
 - **Enter**: Return to title screen
 
-### Stats Dialog
+## Stats Dialog
 
 - Review saved Timed history as a KPI row, a recent WPM mini graph, and frequent miss bars
 - **Enter / Esc**: Close the dialog and keep `Stats` selected
 
-## Tips
+# Tips
 
 - Focus on accuracy over speed
 - WPM = (typed chars - misses) / (5 \* time / 60)

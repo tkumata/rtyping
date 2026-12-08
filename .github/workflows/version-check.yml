@@ -99,7 +99,7 @@ jobs:
       - name: Linux 依存ライブラリを導入
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libasound2-dev libudev-dev
+          sudo apt-get install -y pkg-config libasound2-dev libudev-dev pandoc groff
 
       - name: cargo-deny を導入
         run: cargo install cargo-deny --locked --version 0.22.3
@@ -126,11 +126,11 @@ jobs:
             target: x86_64-unknown-linux-gnu
             build_deps: |
               sudo apt-get update
-              sudo apt-get install -y pkg-config libasound2-dev libudev-dev
+              sudo apt-get install -y pkg-config libasound2-dev libudev-dev pandoc groff
 
           - os: macos-latest
             target: aarch64-apple-darwin
-            build_deps: ""
+            build_deps: brew install pandoc groff
 
     steps:
       - name: リポジトリを取得
@@ -170,7 +170,6 @@ jobs:
             ${{ runner.os }}-${{ matrix.target }}-target-
 
       - name: ビルド依存ライブラリを導入
-        if: matrix.build_deps != ''
         run: ${{ matrix.build_deps }}
 
       - name: リリースビルドを実行

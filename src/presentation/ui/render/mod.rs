@@ -14,9 +14,7 @@ use super::app::{App, AppState};
 
 pub(crate) use stats::StatsButtons;
 
-pub fn help_line_count() -> u16 {
-    common::help_line_count()
-}
+pub use common::help_max_scroll;
 
 pub fn render(frame: &mut Frame, app: &App) -> Option<StatsButtons> {
     match app.state() {
