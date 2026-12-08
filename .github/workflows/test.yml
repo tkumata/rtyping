@@ -66,3 +66,7 @@ jobs:
 
       - name: make check を実行
         run: make check
+
+      - name: リリース保持処理を検証
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/test-prune-releases.sh
