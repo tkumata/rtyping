@@ -51,7 +51,7 @@ pub fn run_app(
                     if tick_game(app, &mut started_at, Instant::now()) {
                         continue;
                     }
-                    handle_key_event(key, app, &mut job, audio);
+                    handle_key_event(key, app, &mut job, audio, terminal.get_frame().area());
                     if (app.state() == AppState::Typing && app.is_complete())
                         || (app.state() == AppState::RhythmTyping && app.is_rhythm_complete())
                     {

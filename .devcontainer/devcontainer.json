@@ -17,7 +17,7 @@
   "containerEnv": {
     "PULSE_SERVER": "unix:/run/user/1000/pulse/native"
   },
-  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev && rustup component add rustfmt clippy",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pandoc groff && rustup component add rustfmt clippy",
   "customizations": {
     "vscode": {
       "extensions": [

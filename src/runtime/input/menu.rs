@@ -1,4 +1,5 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 
 use crate::presentation::ui::app::{App, GameMode, MenuItem};
 use crate::presentation::ui::render;
@@ -7,7 +8,12 @@ use crate::usecase::generate_sentence::GenerationSource;
 use super::gameplay::spawn_generation_job;
 use crate::runtime::GenerationJob;
 
-pub(super) fn handle_menu_input(key: KeyEvent, app: &mut App, job: &mut Option<GenerationJob>) {
+pub(super) fn handle_menu_input(
+    key: KeyEvent,
+    app: &mut App,
+    job: &mut Option<GenerationJob>,
+    area: Rect,
+) {
     if app.status_message().is_some() && !app.is_help_visible() {
         if should_clear_status_message(&key) {
             app.clear_status_message();
@@ -22,11 +28,8 @@ pub(super) fn handle_menu_input(key: KeyEvent, app: &mut App, job: &mut Option<G
 
     if app.is_help_visible() {
         match key.code {
-            KeyCode::Up => app.scroll_help_up(),
-            KeyCode::Down => {
-                let max_scroll = render::help_line_count().saturating_sub(5);
-                app.scroll_help_down(max_scroll);
-            }
+            KeyCode::Up => app.scroll_help_up(render::help_max_scroll(area)),
+            KeyCode::Down => app.scroll_help_down(render::help_max_scroll(area)),
             KeyCode::Esc => app.hide_help(),
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => app.quit(),
             _ => {}
@@ -97,6 +100,8 @@ mod tests {
     use crate::presentation::ui::app::AppState;
     use crossterm::event::{KeyEventKind, KeyEventState};
 
+    const AREA: Rect = Rect::new(0, 0, 80, 24);
+
     fn key(code: KeyCode) -> KeyEvent {
         KeyEvent {
             code,
@@ -126,7 +131,7 @@ mod tests {
         let mut app = test_app_with_provider_config();
         let mut job = None;
         app.set_generation_source(GenerationSource::Groq);
-        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job, AREA);
 
         assert_eq!(app.generation_source(), GenerationSource::Local);
         assert_eq!(app.next_game_mode(), GameMode::Standard);
@@ -142,7 +147,7 @@ mod tests {
         app.move_menu_down();
         app.move_menu_down();
         app.move_menu_down();
-        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job, AREA);
 
         assert_eq!(app.generation_source(), GenerationSource::Local);
         assert!(app.is_practice_mode());
@@ -156,7 +161,7 @@ mod tests {
         let mut job = None;
 
         app.move_menu_down();
-        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job, AREA);
 
         assert_eq!(app.generation_source(), GenerationSource::Local);
         assert_eq!(app.next_game_mode(), GameMode::Rhythm);
@@ -170,7 +175,7 @@ mod tests {
         let mut job = None;
 
         app.move_menu_down();
-        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job, AREA);
 
         assert_eq!(app.generation_source(), GenerationSource::Groq);
         assert_eq!(app.state(), AppState::Loading);
@@ -185,7 +190,7 @@ mod tests {
         app.move_menu_down();
         app.move_menu_down();
         app.move_menu_down();
-        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job, AREA);
 
         assert_eq!(app.state(), AppState::Stats);
         assert!(job.is_none());
@@ -196,16 +201,16 @@ mod tests {
         let mut app = test_app();
         let mut job = None;
 
-        handle_menu_input(key(KeyCode::Char('h')), &mut app, &mut job);
-        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
-        handle_menu_input(key(KeyCode::Char('q')), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Char('h')), &mut app, &mut job, AREA);
+        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job, AREA);
+        handle_menu_input(key(KeyCode::Char('q')), &mut app, &mut job, AREA);
 
         assert_eq!(app.state(), AppState::Menu);
         assert!(app.is_help_visible());
         assert!(!app.is_quit_requested());
         assert!(job.is_none());
 
-        handle_menu_input(key(KeyCode::Esc), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Esc), &mut app, &mut job, AREA);
 
         assert_eq!(app.state(), AppState::Menu);
         assert!(!app.is_help_visible());
@@ -219,11 +224,11 @@ mod tests {
             let mut job = None;
             app.set_status_message("Generation failed");
 
-            handle_menu_input(key(code), &mut app, &mut job);
+            handle_menu_input(key(code), &mut app, &mut job, AREA);
             assert!(app.status_message().is_none());
             assert!(!app.is_quit_requested());
 
-            handle_menu_input(key(code), &mut app, &mut job);
+            handle_menu_input(key(code), &mut app, &mut job, AREA);
             assert!(app.is_quit_requested());
         }
     }
@@ -235,7 +240,7 @@ mod tests {
 
         for modifiers in [KeyModifiers::ALT, KeyModifiers::CONTROL] {
             let modified_q = KeyEvent::new(KeyCode::Char('q'), modifiers);
-            handle_menu_input(modified_q, &mut app, &mut job);
+            handle_menu_input(modified_q, &mut app, &mut job, AREA);
             assert!(!app.is_quit_requested());
         }
     }
@@ -246,7 +251,7 @@ mod tests {
         let mut job = None;
 
         app.move_menu_up();
-        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job);
+        handle_menu_input(key(KeyCode::Enter), &mut app, &mut job, AREA);
 
         assert_eq!(app.state(), AppState::Config);
         assert!(job.is_none());

@@ -129,14 +129,12 @@ impl App {
         }
     }
 
-    pub fn scroll_help_up(&mut self) {
-        self.help_scroll = self.help_scroll.saturating_sub(1);
+    pub fn scroll_help_up(&mut self, max_scroll: u16) {
+        self.help_scroll = self.help_scroll.min(max_scroll).saturating_sub(1);
     }
 
     pub fn scroll_help_down(&mut self, max_scroll: u16) {
-        if self.help_scroll < max_scroll {
-            self.help_scroll += 1;
-        }
+        self.help_scroll = self.help_scroll.saturating_add(1).min(max_scroll);
     }
 
     pub fn set_status_message<S: Into<String>>(&mut self, message: S) {
