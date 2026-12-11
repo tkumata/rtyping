@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": ".agent-hooks/pre_tool_guard.sh codex PreToolUse",
+            "command": "\"$(git rev-parse --show-toplevel)/.agent-hooks/pre_tool_guard.sh\" codex PreToolUse",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": ".agent-hooks/verify_pipeline.sh codex Stop",
+            "command": "\"$(git rev-parse --show-toplevel)/.agent-hooks/verify_pipeline.sh\" codex Stop",
             "timeout": 60
           }
         ]
