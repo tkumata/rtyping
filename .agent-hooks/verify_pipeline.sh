@@ -3,15 +3,20 @@ set -euo pipefail
 
 AGENT="${1:-codex}"
 
+PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+cd "${PROJECT_ROOT}"
+
 STATE_DIR=".agent-hooks/state"
 STATE_FILE="${STATE_DIR}/pipeline_state"
 LOG_DIR="${STATE_DIR}/logs"
-REVIEW_INSTRUCTION="Rust のすべての検証に合格しました。作業を終了する前に、現在の未コミットの変更のうち、Rust 関連ファイル（*.rs、Cargo.toml、Cargo.lock、build.rs、rust-toolchain、rust-toolchain.toml、.cargo/**）のみを対象として、コード品質、正確性、リグレッション、セキュリティ、テストカバレッジの観点でレビューしてください。Markdown ファイルを含む、対象範囲外の変更はレビューしないでください。指定された範囲内で、修正可能な指摘事項をすべて修正してください。Rust 関連ファイルを変更した場合は、すべての修正を完了し、Stop hook による再検証が完了してから、作業の完了を報告してください。指摘事項がない場合は、その旨を明示的に報告し、作業を終了してください。"
+REVIEW_INSTRUCTION="Rust のすべての検証に合格しました。作業を終了する前に、現在の未コミットの変更のうち、Rust 関連ファイル（*.rs、Cargo.toml、Cargo.lock、clippy.toml、.clippy.toml、build.rs、rust-toolchain、rust-toolchain.toml、.cargo/**）のみを対象として、コード品質、正確性、リグレッション、セキュリティ、テストカバレッジの観点でレビューしてください。Markdown ファイルを含む、対象範囲外の変更はレビューしないでください。指定された範囲内で、修正可能な指摘事項をすべて修正してください。Rust 関連ファイルを変更した場合は、すべての修正を完了し、Stop hook による再検証が完了してから、作業の完了を報告してください。指摘事項がない場合は、その旨を明示的に報告し、作業を終了してください。"
 RUST_PATHS=(
   ':(glob)*.rs'
   ':(glob)**/*.rs'
   Cargo.toml
   Cargo.lock
+  clippy.toml
+  .clippy.toml
   build.rs
   rust-toolchain
   rust-toolchain.toml
@@ -37,11 +42,14 @@ load_state() {
 }
 
 save_state() {
+  local temporary
+  temporary="$(mktemp "${STATE_FILE}.XXXXXX")"
   {
     printf 'phase=%s\n' "${PHASE}"
     printf 'check_fingerprint=%s\n' "${CHECK_FINGERPRINT}"
     printf 'validated_fingerprint=%s\n' "${VALIDATED_FINGERPRINT}"
-  } > "${STATE_FILE}"
+  } > "${temporary}"
+  mv -f "${temporary}" "${STATE_FILE}"
 }
 
 has_rust_changes() {
@@ -64,12 +72,17 @@ run_and_log() {
   local name="$1"
   local cmd="$2"
   local log="${LOG_DIR}/${name}.log"
+  local temporary
+  local status=0
+  temporary="$(mktemp "${STATE_DIR}/.${name}-log.XXXXXX")" || return 1
 
   {
     echo "\$ ${cmd}"
     echo
     bash -lc "${cmd}"
-  } >"${log}" 2>&1
+  } >"${temporary}" 2>&1 || status=$?
+  mv -f "${temporary}" "${log}" || return 1
+  return "${status}"
 }
 
 emit_continue() {

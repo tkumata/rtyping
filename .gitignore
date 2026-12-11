@@ -1,3 +1,5 @@
+.agent-hooks/state/
+
 .DS_Store
 AGENTS.md
 CLAUDE.md
@@ -5,4 +7,3 @@ GEMINI.md
 /target
 .idea
 core
-.agent-hooks/state/

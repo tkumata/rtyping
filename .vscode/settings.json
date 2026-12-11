@@ -1,4 +1,5 @@
 {
+  "rust-analyzer.check.command": "clippy",
   "editor.fontLigatures": false,
   "editor.scrollBeyondLastLine": false,
   "editor.rulers": [
@@ -11,6 +12,5 @@
     "editor.formatOnSave": true
   },
   "evenBetterToml.schema.enabled": false,
-  "rust-analyzer.check.command": "clippy",
   "rust-analyzer.cargo.features": "all"
 }
