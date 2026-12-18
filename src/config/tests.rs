@@ -1,19 +1,17 @@
 use super::paths::{ConfigPaths, alternate_config_paths, config_paths};
-use super::storage::{self, save_config_to_paths, test_support};
+use super::storage::{load_config_from_path, save_config_to_path};
 use super::{load_config_with_paths, save_config};
-use crate::domain::config::{AppConfig, ConfigLoadReport, GameSettings, ProviderConfig};
+use crate::domain::config::{AppConfig, GameSettings, ProviderConfig};
 use rand::RngExt;
 use std::env;
 use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{self, Command};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 struct TestConfigSandbox {
     dir: PathBuf,
     config_path: PathBuf,
-    key_path: PathBuf,
 }
 
 impl TestConfigSandbox {
@@ -30,7 +28,6 @@ impl TestConfigSandbox {
 
         Self {
             config_path: dir.join("config.json"),
-            key_path: dir.join("config.key"),
             dir,
         }
     }
@@ -83,15 +80,10 @@ fn child_config_dir(test_name: &str) -> Option<PathBuf> {
     None
 }
 
-fn load_config_from_paths(config_path: &Path, key_path: &Path) -> io::Result<ConfigLoadReport> {
-    storage::load_config_from_paths(config_path, key_path, || Ok(None))
-}
-
 fn sample_config() -> AppConfig {
     AppConfig {
         groq: ProviderConfig {
-            api_url: "https://example.com/groq".into(),
-            api_key: "groq-secret".into(),
+            api_key: String::new(),
             model: "llama".into(),
         },
         game: GameSettings::default(),
@@ -101,30 +93,31 @@ fn sample_config() -> AppConfig {
 #[test]
 fn save_and_load_config_round_trip() {
     let sandbox = TestConfigSandbox::new();
-    let config = sample_config();
+    let mut config = sample_config();
+    config.groq.api_key = "groq-secret".into();
+    assert!(!format!("{config:?}").contains("groq-secret"));
 
-    save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path)
-        .expect("save should succeed");
+    save_config_to_path(&config, &sandbox.config_path).expect("save should succeed");
     let raw = fs::read_to_string(&sandbox.config_path).expect("config should exist");
 
+    assert!(!raw.contains("api_key"));
     assert!(!raw.contains("groq-secret"));
 
-    let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect("load should succeed");
+    let report = load_config_from_path(&sandbox.config_path).expect("load should succeed");
     assert!(report.warnings.is_empty(), "{:?}", report.warnings);
-    assert_eq!(report.config, config);
+    assert_eq!(report.config, sample_config());
 }
 
 #[test]
 fn invalid_game_values_are_rejected_on_save_and_reported_on_load() {
     let sandbox = TestConfigSandbox::new();
     let config = sample_config();
-    save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path).expect("save config");
+    save_config_to_path(&config, &sandbox.config_path).expect("save config");
     let original = fs::read(&sandbox.config_path).expect("read config");
     let mut invalid = config.clone();
     invalid.game.text_scale = usize::MAX.to_string();
     invalid.game.freq = "NaN".into();
-    let err = save_config_to_paths(&invalid, &sandbox.config_path, &sandbox.key_path)
+    let err = save_config_to_path(&invalid, &sandbox.config_path)
         .expect_err("invalid config must not be saved");
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
     assert!(err.to_string().contains("TextScale"));
@@ -143,8 +136,7 @@ fn invalid_game_values_are_rejected_on_save_and_reported_on_load() {
     game.insert("freq".into(), invalid.game.freq.into());
     game.remove("rhythm_speed");
     fs::write(&sandbox.config_path, legacy.to_string()).expect("write legacy config");
-    let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect("load legacy config");
+    let report = load_config_from_path(&sandbox.config_path).expect("load legacy config");
     assert_eq!(report.config, config);
     assert_eq!(report.warnings.len(), 2);
     assert!(
@@ -162,7 +154,7 @@ fn invalid_game_values_are_rejected_on_save_and_reported_on_load() {
 }
 
 #[test]
-fn parallel_first_saves_share_a_key() {
+fn parallel_first_saves_write_a_complete_config() {
     let sandbox = TestConfigSandbox::new();
     std::thread::scope(|scope| {
         for model in ["first", "second"] {
@@ -170,15 +162,12 @@ fn parallel_first_saves_share_a_key() {
             scope.spawn(move || {
                 let mut config = sample_config();
                 config.groq.model = model.into();
-                save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path)
-                    .expect("save config");
+                save_config_to_path(&config, &sandbox.config_path).expect("save config");
             });
         }
     });
-    let report =
-        load_config_from_paths(&sandbox.config_path, &sandbox.key_path).expect("load config");
+    let report = load_config_from_path(&sandbox.config_path).expect("load config");
     assert_eq!(report.warnings, [] as [String; 0]);
-    assert_eq!(report.config.groq.api_key, "groq-secret");
     assert!(matches!(
         report.config.groq.model.as_str(),
         "first" | "second"
@@ -188,8 +177,7 @@ fn parallel_first_saves_share_a_key() {
 #[test]
 fn load_missing_config_returns_default_without_warnings() {
     let sandbox = TestConfigSandbox::new();
-    let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect("load should succeed");
+    let report = load_config_from_path(&sandbox.config_path).expect("load should succeed");
     assert_eq!(report.config, AppConfig::default());
     assert_eq!(report.warnings, [] as [String; 0]);
 }
@@ -200,8 +188,7 @@ fn load_invalid_json_returns_parse_error() {
     fs::create_dir_all(&sandbox.dir).expect("dir should be created");
     fs::write(&sandbox.config_path, "{not-json").expect("broken config should be written");
 
-    let err = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect_err("load should fail");
+    let err = load_config_from_path(&sandbox.config_path).expect_err("load should fail");
     assert!(err.to_string().contains("failed to parse config.json"));
 }
 
@@ -215,16 +202,12 @@ fn save_config_uses_xdg_config_home() {
     let key_path = preferred_dir.join("config.key");
     let resolved = config_paths().expect("config paths should resolve");
     assert_eq!(resolved.config_path, config_path);
-    assert_eq!(resolved.key_path, key_path);
 
     let config = sample_config();
     save_config(&config).expect("save should succeed");
 
     assert!(config_path.exists());
-    assert!(key_path.exists());
-
-    let raw = fs::read_to_string(config_path).expect("config should be readable");
-    assert!(!raw.contains("groq-secret"));
+    assert!(!key_path.exists());
 }
 
 #[test]
@@ -232,9 +215,16 @@ fn load_and_resave_config_with_retired_provider() {
     let sandbox = TestConfigSandbox::new();
     let mut config = sample_config();
     config.game.timeout = "45".into();
-    save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path).expect("save config");
+    save_config_to_path(&config, &sandbox.config_path).expect("save config");
     let saved = fs::read(&sandbox.config_path).expect("read config");
     let mut old_config: serde_json::Value = serde_json::from_slice(&saved).expect("parse config");
+    let groq = old_config
+        .get_mut("groq")
+        .and_then(serde_json::Value::as_object_mut)
+        .expect("Groq settings");
+    groq.insert("api_url".into(), "https://old.example".into());
+    groq.insert("api_key_ciphertext".into(), "old".into());
+    groq.insert("api_key_nonce".into(), "nonce".into());
     old_config.as_object_mut().expect("config object").insert(
         "google".into(),
         serde_json::json!({
@@ -247,8 +237,7 @@ fn load_and_resave_config_with_retired_provider() {
     let old_config = serde_json::to_vec(&old_config).expect("serialize old config");
     fs::write(&sandbox.config_path, &old_config).expect("write old config");
 
-    let report =
-        load_config_from_paths(&sandbox.config_path, &sandbox.key_path).expect("load old config");
+    let report = load_config_from_path(&sandbox.config_path).expect("load old config");
     assert!(report.warnings.is_empty(), "{:?}", report.warnings);
     assert_eq!(report.config, config);
     assert_eq!(
@@ -256,13 +245,15 @@ fn load_and_resave_config_with_retired_provider() {
         old_config
     );
 
-    save_config_to_paths(&report.config, &sandbox.config_path, &sandbox.key_path)
-        .expect("resave config");
+    save_config_to_path(&report.config, &sandbox.config_path).expect("resave config");
     let saved = fs::read(&sandbox.config_path).expect("read resaved config");
     let saved: serde_json::Value = serde_json::from_slice(&saved).expect("parse resaved config");
+    assert_eq!(
+        saved.get("groq"),
+        Some(&serde_json::json!({"model": "llama"}))
+    );
     assert!(saved.get("google").is_none());
-    let reloaded =
-        load_config_from_paths(&sandbox.config_path, &sandbox.key_path).expect("reload config");
+    let reloaded = load_config_from_path(&sandbox.config_path).expect("reload config");
     assert_eq!(reloaded, report);
 }
 
@@ -275,14 +266,9 @@ fn load_config_prefers_primary_path_over_legacy_path() {
     let mut legacy = sample_config();
     legacy.groq.model = "legacy-model".into();
 
-    save_config_to_paths(
-        &preferred,
-        &preferred_paths.config_path,
-        &preferred_paths.key_path,
-    )
-    .expect("preferred config should be saved");
-    save_config_to_paths(&legacy, &legacy_paths.config_path, &legacy_paths.key_path)
-        .expect("legacy config should be saved");
+    save_config_to_path(&preferred, &preferred_paths.config_path)
+        .expect("preferred config should be saved");
+    save_config_to_path(&legacy, &legacy_paths.config_path).expect("legacy config should be saved");
 
     let report = load_config_with_paths(&preferred_paths, || Ok(Some(legacy_paths)))
         .expect("load should succeed");
@@ -295,8 +281,7 @@ fn load_config_falls_back_to_legacy_path_when_preferred_is_missing() {
     let preferred_paths = ConfigPaths::in_dir(&sandbox.dir.join("preferred"));
     let legacy_paths = ConfigPaths::in_dir(&sandbox.dir.join("legacy"));
     let legacy = sample_config();
-    save_config_to_paths(&legacy, &legacy_paths.config_path, &legacy_paths.key_path)
-        .expect("legacy config should be saved");
+    save_config_to_path(&legacy, &legacy_paths.config_path).expect("legacy config should be saved");
 
     let report = load_config_with_paths(&preferred_paths, || Ok(Some(legacy_paths)))
         .expect("load should succeed");
@@ -305,82 +290,6 @@ fn load_config_falls_back_to_legacy_path_when_preferred_is_missing() {
     let report = load_config_with_paths(&preferred_paths, || Ok(None))
         .expect("load without a legacy path should succeed");
     assert_eq!(report.config, AppConfig::default());
-}
-
-#[test]
-fn load_config_uses_legacy_key_for_preferred_config() {
-    let sandbox = TestConfigSandbox::new();
-    let preferred = ConfigPaths::in_dir(&sandbox.dir.join("preferred"));
-    let legacy = ConfigPaths::in_dir(&sandbox.dir);
-    let config = sample_config();
-    save_config_to_paths(&config, &preferred.config_path, &preferred.key_path)
-        .expect("preferred config should be saved");
-    fs::rename(&preferred.key_path, &legacy.key_path).expect("key should move to the legacy path");
-
-    let report = load_config_with_paths(&preferred, || Ok(Some(legacy)))
-        .expect("preferred config should load with the legacy key");
-    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
-    assert_eq!(report.config, config);
-}
-
-#[test]
-fn load_keeps_non_secret_fields_when_key_is_missing() {
-    let sandbox = TestConfigSandbox::new();
-    let config = sample_config();
-
-    save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path)
-        .expect("save should succeed");
-    fs::remove_file(&sandbox.key_path).expect("key should be removable");
-
-    let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect("load should succeed");
-
-    assert_eq!(report.config.groq.api_url, config.groq.api_url);
-    assert_eq!(report.config.groq.model, config.groq.model);
-    assert_eq!(report.config.groq.api_key, "");
-    assert_ne!(report.warnings, [] as [String; 0]);
-}
-
-#[test]
-fn load_keeps_non_secret_fields_when_key_is_invalid() {
-    let sandbox = TestConfigSandbox::new();
-    let config = sample_config();
-
-    save_config_to_paths(&config, &sandbox.config_path, &sandbox.key_path)
-        .expect("save should succeed");
-    fs::write(&sandbox.key_path, "broken-key").expect("broken key should be written");
-
-    let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect("load should succeed");
-
-    assert_eq!(report.config.groq.api_url, config.groq.api_url);
-    assert_eq!(report.config.groq.model, config.groq.model);
-    assert_eq!(report.config.groq.api_key, "");
-    assert_ne!(report.warnings, [] as [String; 0]);
-}
-
-#[test]
-fn load_restores_api_key_from_legacy_aad_label() {
-    let sandbox = TestConfigSandbox::new();
-    test_support::write_legacy_aad_config(&sandbox.config_path, &sandbox.key_path);
-
-    let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect("load should succeed");
-
-    assert_eq!(report.warnings, [] as [String; 0]);
-    assert_eq!(report.config.groq.api_key, "groq-secret");
-}
-
-#[test]
-fn load_restores_api_key_from_legacy_xor_format() {
-    let sandbox = TestConfigSandbox::new();
-    test_support::write_legacy_xor_config(&sandbox.config_path, &sandbox.key_path);
-
-    let report = load_config_from_paths(&sandbox.config_path, &sandbox.key_path)
-        .expect("load should succeed");
-
-    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
-    assert_eq!(report.config.groq.api_key, "groq-secret");
 }
 
 #[test]
@@ -395,6 +304,5 @@ fn alternate_path_is_optional_and_distinct_when_present() {
 
     if let Some(alternate) = alternate {
         assert_ne!(alternate.config_path, preferred_dir.join("config.json"));
-        assert_ne!(alternate.key_path, preferred_dir.join("config.key"));
     }
 }

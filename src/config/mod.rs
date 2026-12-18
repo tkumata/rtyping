@@ -1,4 +1,3 @@
-mod crypto;
 mod file_write;
 mod history_storage;
 mod paths;
@@ -20,27 +19,17 @@ fn load_config_with_paths(
     paths: &paths::ConfigPaths,
     resolve_alternate: impl FnOnce() -> io::Result<Option<paths::ConfigPaths>>,
 ) -> io::Result<ConfigLoadReport> {
-    if paths.config_path.try_exists()? {
-        return storage::load_config_from_paths(&paths.config_path, &paths.key_path, || {
-            resolve_alternate().map(|alternate| alternate.map(|paths| paths.key_path))
-        });
-    }
-
-    let alternate = resolve_alternate()?;
-    if let Some(paths) = &alternate
-        && paths.config_path.try_exists()?
+    if !paths.config_path.try_exists()?
+        && let Some(alternate) = resolve_alternate()?
     {
-        return storage::load_config_from_paths(&paths.config_path, &paths.key_path, || Ok(None));
+        return storage::load_config_from_path(&alternate.config_path);
     }
-
-    storage::load_config_from_paths(&paths.config_path, &paths.key_path, || {
-        Ok(alternate.map(|paths| paths.key_path))
-    })
+    storage::load_config_from_path(&paths.config_path)
 }
 
 pub fn save_config(config: &AppConfig) -> io::Result<()> {
     let paths = paths::config_paths()?;
-    storage::save_config_to_paths(config, &paths.config_path, &paths.key_path)
+    storage::save_config_to_path(config, &paths.config_path)
 }
 
 pub fn load_history() -> io::Result<HistoryLoadReport> {

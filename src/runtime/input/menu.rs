@@ -118,8 +118,8 @@ mod tests {
     fn test_app_with_provider_config() -> App {
         App::new(AppConfig {
             groq: ProviderConfig {
-                api_url: "https://groq.example".to_string(),
-                api_key: "groq-key".to_string(),
+                // Reject the header before the worker can send a real request.
+                api_key: "invalid\nheader".to_string(),
                 model: "groq-model".to_string(),
             },
             ..AppConfig::default()

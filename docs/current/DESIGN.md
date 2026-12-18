@@ -12,7 +12,7 @@
 - `presentation` は画面状態、描画、音声を担当する。
 - `usecase` は出題文生成、WPM、正確率、履歴集計を担当する。
 - `domain` は設定、履歴、通常入力とリズム入力のデータと規則を持つ。
-- `config` は設定、暗号鍵、履歴のファイル I/O を担当する。
+- `config` は設定と履歴のファイル I/O を担当する。
 
 ## 3. コンポーネント設計
 
@@ -151,13 +151,13 @@ BGM と打鍵音を再生する。
 | `src/presentation/ui/app/`、`src/presentation/ui/render/` | 画面状態、設定の下書き、描画 |
 | `src/domain/` | `TypingSession`、`RhythmSession`、設定と履歴の型 |
 | `src/usecase/` | 生成、WPM と正確率の計算、履歴集計 |
-| `src/config/` | パス解決、設定と履歴の読み書き、暗号化 |
+| `src/config/` | パス解決、設定と履歴の読み書き |
 
 ## 5. 依存関係
 
 - `crossterm` は入力と端末制御を担当する。`ratatui` は描画を担当する。
 - `reqwest` による同期 HTTP リクエストは、Groq プロバイダに閉じる。
-- `serde` と `serde_json` は保存形式と API の JSON を扱う。`ring` は API Key の暗号化を担当する。
+- `serde` と `serde_json` は保存形式と API の JSON を扱う。
 - 最低 Rust バージョンは `Cargo.toml` の `rust-version` で示す。
   開発環境は最新版に追従する。ツールチェーンを固定するファイルは設けない。
 - Cargo の lint 設定を正とする。`.vscode/settings.json` はエディタ側の TOML 検証を調整する。
@@ -166,7 +166,7 @@ BGM と打鍵音を再生する。
 ## 6. データ設計
 
 - `AppConfig` は Groq の `ProviderConfig` と `GameSettings` を保持する。
-- 設定は `config.json` の `groq` と `game` に保存する。鍵は `config.key` に保存する。
+- 設定は `config.json` の `groq` と `game` に保存する。`groq` はモデルだけを保存する。
 - `history.json` は通常モードの `HistoryEntry` を保存順で保持する JSON 配列である。
 - 優先設定ディレクトリは絶対パスの `XDG_CONFIG_HOME` 配下の `rtyping` とする。
   該当する値がなければ `~/.config/rtyping/` を使う。
@@ -222,7 +222,7 @@ BGM と打鍵音を再生する。
 ## 10. エラー処理
 
 - 起動時に設定を読み込めない場合は、エラーを表示し、既定の設定で起動する。
-  復号だけに失敗した場合は、非秘密情報を復元し、API Key を空にする。
+- 環境変数 `GROQ_API_KEY` が Unicode でない場合は警告を表示し、Groq を無効にする。
 - 破損した履歴は警告付きの空の履歴として読み込む。追記する場合は破損データを先に退避する。
 - Groq リクエストには接続 5 秒、全体 20 秒のタイムアウトを設ける。
   生成が失敗すると Menu に戻り、エラーを表示する。再実行はユーザがメニューから選ぶ。
@@ -239,9 +239,9 @@ BGM と打鍵音を再生する。
 
 ## 12. セキュリティ設計
 
-- API Key は ChaCha20-Poly1305 で暗号化する。暗号文と nonce を保存し、鍵は別ファイルで管理する。
-- Unix で設定、鍵、履歴の書き込み用ファイルを新規作成するときは、モード `0600` を指定する。
-- Config の描画は API Key を同じ文字数の `*` で置き換える。
+- 起動時に `main` が環境変数 `GROQ_API_KEY` を読み、実行中だけ `ProviderConfig` に保持する。
+- Unix で設定と履歴の書き込み用ファイルを新規作成するときは、モード `0600` を指定する。
+- Config は API Key を表示しない。Groq の送信先は固定し、リダイレクトを追わない。
 
 ## 13. ログ・監視
 
@@ -251,10 +251,10 @@ BGM と打鍵音を再生する。
 
 ## 14. テスト容易性
 
-- `cargo test` では計算、設定と鍵の復元、履歴の読み書き、画面遷移、描画を確認する。
+- `cargo test` では計算、設定の復元、履歴の読み書き、画面遷移、描画を確認する。
 - `src/usecase/wpm.rs` と `src/usecase/accuracy.rs` で計算の通常値と境界値を確認する。
 - `src/usecase/generate_sentence/` で Local 生成、Groq のリクエスト、設定不足、プロンプト、正規化を確認する。
-- `src/config/` で設定保存、旧形式、鍵欠損・破損、履歴の欠損・破損、保存と読み込みの往復を確認する。
+- `src/config/` で設定保存、旧形式、履歴の欠損・破損、保存と読み込みの往復を確認する。
 - `src/runtime/` で Help 表示中の入力、Config 編集、Stats の戻り操作、
   モードごとの開始・終了条件、WPM の時間更新を確認する。
 - `src/domain/rhythm.rs` と Rhythm Mode の入力・描画テストで、速度、判定、通過ミス、コンボ、結果指標を確認する。

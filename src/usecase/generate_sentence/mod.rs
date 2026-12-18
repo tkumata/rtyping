@@ -104,13 +104,16 @@ mod tests {
             );
         });
         let config = ProviderConfig {
-            api_url: format!("http://{address}/chat/completions"),
             api_key: "test-key".into(),
             model: "test-model".into(),
         };
 
-        let sentence =
-            generate(4, GenerationSource::Groq, Some(config)).expect("generate with Groq");
+        let sentence = providers::request_groq_sentence(
+            20,
+            &config,
+            &format!("http://{address}/chat/completions"),
+        )
+        .expect("generate with Groq");
         server.join().expect("mock server assertions");
         assert_eq!(sentence, "A quiet day.");
     }
@@ -171,7 +174,6 @@ mod tests {
         assert!(err.to_string().contains("Groq config is missing"));
 
         let incomplete = ProviderConfig {
-            api_url: "https://example.com".into(),
             api_key: "secret".into(),
             model: String::new(),
         };

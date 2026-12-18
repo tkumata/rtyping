@@ -1,15 +1,20 @@
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct ProviderConfig {
-    pub api_url: String,
     pub api_key: String,
     pub model: String,
 }
 
+impl std::fmt::Debug for ProviderConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProviderConfig")
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ProviderConfig {
     pub fn is_ready(&self) -> bool {
-        !self.api_url.trim().is_empty()
-            && !self.api_key.trim().is_empty()
-            && !self.model.trim().is_empty()
+        !self.api_key.trim().is_empty() && !self.model.trim().is_empty()
     }
 }
 

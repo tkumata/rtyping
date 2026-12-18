@@ -34,6 +34,18 @@ pub(super) fn generate_groq_sentence(
     let config = provider_config.ok_or_else(|| io::Error::other("Groq config is missing"))?;
     validate_provider_config("Groq", &config)?;
 
+    request_groq_sentence(
+        target_chars,
+        &config,
+        "https://api.groq.com/openai/v1/chat/completions",
+    )
+}
+
+pub(super) fn request_groq_sentence(
+    target_chars: usize,
+    config: &ProviderConfig,
+    endpoint: &str,
+) -> io::Result<String> {
     let prompt = build_prompt(target_chars);
     let body = json!({
         "model": config.model.trim(),
@@ -46,7 +58,7 @@ pub(super) fn generate_groq_sentence(
     });
 
     let response = build_http_client(Client::builder())?
-        .post(config.api_url.trim())
+        .post(endpoint)
         .bearer_auth(config.api_key.trim())
         .json(&body)
         .send()
@@ -82,6 +94,7 @@ fn validate_provider_config(provider_name: &str, config: &ProviderConfig) -> Res
 
 fn build_http_client(builder: ClientBuilder) -> Result<Client, io::Error> {
     builder
+        .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(20))
         .build()

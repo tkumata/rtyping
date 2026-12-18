@@ -193,7 +193,6 @@ mod tests {
             !render_to_text(&App::new(config.clone()), 100)
                 .contains("Play with GroqCloud Generation")
         );
-        config.groq.api_url = "https://groq.example".into();
         config.groq.api_key = "test-key".into();
         config.groq.model = "test-model".into();
 

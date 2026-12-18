@@ -1,25 +1,14 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::domain::config::{AppConfig, ConfigLoadReport, GameSettings, ProviderConfig};
 
-use super::crypto::{decrypt_with_candidates, encrypt_value, ensure_key, read_key};
 use super::file_write::{atomic_write, lock, write_target};
-
-#[derive(Copy, Clone)]
-struct ProviderRestoreSpec<'a> {
-    current_aad_label: &'a str,
-    legacy_aad_label: &'a str,
-    provider_name: &'a str,
-}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct StoredProviderConfig {
-    api_url: String,
-    api_key_ciphertext: String,
-    api_key_nonce: String,
     model: String,
 }
 
@@ -72,11 +61,7 @@ struct StoredAppConfig {
     game: StoredGameSettings,
 }
 
-pub(super) fn load_config_from_paths(
-    config_path: &Path,
-    key_path: &Path,
-    resolve_alternate_key: impl FnOnce() -> io::Result<Option<PathBuf>>,
-) -> io::Result<ConfigLoadReport> {
+pub(super) fn load_config_from_path(config_path: &Path) -> io::Result<ConfigLoadReport> {
     let contents = match fs::read_to_string(config_path) {
         Ok(contents) => contents,
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
@@ -89,21 +74,10 @@ pub(super) fn load_config_from_paths(
     };
     let stored: StoredAppConfig = serde_json::from_str(&contents)
         .map_err(|err| io::Error::other(format!("failed to parse config.json: {err}")))?;
-    let mut warnings = Vec::new();
-    let alternate_key = resolve_alternate_key()?;
-    let keys = read_candidate_keys(key_path, alternate_key.as_deref(), &stored, &mut warnings);
-
-    let groq = restore_provider_config(
-        &stored.groq,
-        &keys,
-        ProviderRestoreSpec {
-            current_aad_label: "groq",
-            legacy_aad_label: "Groq",
-            provider_name: "Groq",
-        },
-        &mut warnings,
-    );
-
+    let groq = ProviderConfig {
+        model: stored.groq.model,
+        ..ProviderConfig::default()
+    };
     let mut game = GameSettings {
         timeout: stored.game.timeout,
         text_scale: stored.game.text_scale,
@@ -111,18 +85,14 @@ pub(super) fn load_config_from_paths(
         freq: stored.game.freq,
         sound_enabled: stored.game.sound_enabled,
     };
-    warnings.extend(game.repair());
+    let warnings = game.repair();
     Ok(ConfigLoadReport {
         config: AppConfig { groq, game },
         warnings,
     })
 }
 
-pub(super) fn save_config_to_paths(
-    config: &AppConfig,
-    config_path: &Path,
-    key_path: &Path,
-) -> io::Result<()> {
+pub(super) fn save_config_to_path(config: &AppConfig, config_path: &Path) -> io::Result<()> {
     config
         .game
         .validate()
@@ -134,9 +104,10 @@ pub(super) fn save_config_to_paths(
     }
 
     let _lock = lock(config_path)?;
-    let key = ensure_key(key_path)?;
     let stored = StoredAppConfig {
-        groq: store_provider_config(&config.groq, &key, "groq")?,
+        groq: StoredProviderConfig {
+            model: config.groq.model.clone(),
+        },
         game: StoredGameSettings {
             timeout: config.game.timeout.clone(),
             text_scale: config.game.text_scale.clone(),
@@ -149,145 +120,4 @@ pub(super) fn save_config_to_paths(
         .map_err(|err| io::Error::other(format!("failed to serialize config: {err}")))?;
 
     atomic_write(config_path, body.as_bytes())
-}
-
-fn has_encrypted_values(config: &StoredAppConfig) -> bool {
-    !config.groq.api_key_ciphertext.is_empty()
-}
-
-fn read_candidate_keys(
-    key_path: &Path,
-    alternate_key: Option<&Path>,
-    stored: &StoredAppConfig,
-    warnings: &mut Vec<String>,
-) -> Vec<Vec<u8>> {
-    let mut keys = Vec::new();
-    let candidates =
-        std::iter::once(key_path).chain(alternate_key.filter(|path| *path != key_path));
-
-    for candidate in candidates {
-        match read_key(candidate) {
-            Ok(key) => {
-                if !keys.iter().any(|known| known == &key) {
-                    keys.push(key);
-                }
-            }
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-            Err(err) => {
-                warnings.push(format!(
-                    "failed to read key file {}: {err}",
-                    candidate.display()
-                ));
-            }
-        }
-    }
-
-    if keys.is_empty() && has_encrypted_values(stored) {
-        warnings.push("no usable config key was found; API key fields were left blank".into());
-    }
-
-    keys
-}
-
-fn store_provider_config(
-    provider: &ProviderConfig,
-    key: &[u8],
-    aad_label: &str,
-) -> io::Result<StoredProviderConfig> {
-    let (ciphertext, nonce) = if provider.api_key.is_empty() {
-        (String::new(), String::new())
-    } else {
-        encrypt_value(&provider.api_key, key, aad_label)?
-    };
-
-    Ok(StoredProviderConfig {
-        api_url: provider.api_url.clone(),
-        api_key_ciphertext: ciphertext,
-        api_key_nonce: nonce,
-        model: provider.model.clone(),
-    })
-}
-
-fn restore_provider_config(
-    stored: &StoredProviderConfig,
-    keys: &[Vec<u8>],
-    spec: ProviderRestoreSpec<'_>,
-    warnings: &mut Vec<String>,
-) -> ProviderConfig {
-    let api_key = if stored.api_key_ciphertext.is_empty() {
-        String::new()
-    } else {
-        match decrypt_with_candidates(
-            &stored.api_key_ciphertext,
-            &stored.api_key_nonce,
-            keys,
-            &[spec.current_aad_label, spec.legacy_aad_label],
-        ) {
-            Ok(api_key) => api_key,
-            Err(last_error) => {
-                warnings.push(format!(
-                    "{} API key could not be restored: {}",
-                    spec.provider_name, last_error
-                ));
-                String::new()
-            }
-        }
-    };
-
-    ProviderConfig {
-        api_url: stored.api_url.clone(),
-        api_key,
-        model: stored.model.clone(),
-    }
-}
-
-#[cfg(test)]
-pub(super) mod test_support {
-    use base64::{Engine as _, engine::general_purpose::STANDARD};
-    use rand::Rng;
-    use std::fs;
-    use std::path::Path;
-
-    use super::StoredAppConfig;
-    use super::StoredProviderConfig;
-    use crate::config::crypto::{encrypt_value, ensure_key, xor_with_keystream};
-
-    pub(crate) fn write_legacy_aad_config(config_path: &Path, key_path: &Path) {
-        let key = ensure_key(key_path).expect("key should be created");
-        let groq_cipher = encrypt_value("groq-secret", &key, "Groq").expect("encrypt");
-        let stored = StoredAppConfig {
-            groq: StoredProviderConfig {
-                api_url: "https://example.com/groq".into(),
-                api_key_ciphertext: groq_cipher.0,
-                api_key_nonce: groq_cipher.1,
-                model: "llama".into(),
-            },
-            ..StoredAppConfig::default()
-        };
-        let body = serde_json::to_string_pretty(&stored).expect("json should serialize");
-        fs::write(config_path, body).expect("config should be written");
-    }
-
-    pub(crate) fn write_legacy_xor_config(config_path: &Path, key_path: &Path) {
-        let key = ensure_key(key_path).expect("key should be created");
-        let groq_cipher = legacy_encrypt_value("groq-secret", &key);
-        let stored = StoredAppConfig {
-            groq: StoredProviderConfig {
-                api_url: "https://example.com/groq".into(),
-                api_key_ciphertext: groq_cipher.0,
-                api_key_nonce: groq_cipher.1,
-                model: "llama".into(),
-            },
-            ..StoredAppConfig::default()
-        };
-        let body = serde_json::to_string_pretty(&stored).expect("json should serialize");
-        fs::write(config_path, body).expect("config should be written");
-    }
-
-    fn legacy_encrypt_value(value: &str, key: &[u8]) -> (String, String) {
-        let mut nonce = [0u8; 16];
-        rand::rng().fill_bytes(&mut nonce);
-        let ciphertext = xor_with_keystream(value.as_bytes(), key, &nonce);
-        (STANDARD.encode(ciphertext), STANDARD.encode(nonce))
-    }
 }

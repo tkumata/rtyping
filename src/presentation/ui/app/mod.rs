@@ -36,8 +36,6 @@ pub enum MenuItem {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigField {
-    GroqApiUrl,
-    GroqApiKey,
     GroqModel,
     GameTimeout,
     GameTextScale,
@@ -47,9 +45,7 @@ pub enum ConfigField {
 }
 
 impl ConfigField {
-    pub const ALL: [ConfigField; 8] = [
-        ConfigField::GroqApiUrl,
-        ConfigField::GroqApiKey,
+    pub const ALL: [ConfigField; 6] = [
         ConfigField::GroqModel,
         ConfigField::GameTimeout,
         ConfigField::GameTextScale,
@@ -109,7 +105,7 @@ impl App {
             show_help: false,
             help_scroll: 0,
             menu_selected: MenuItem::StartGame,
-            config_field: ConfigField::GroqApiUrl,
+            config_field: ConfigField::GroqModel,
             config_cursor_index: 0,
             config,
             config_draft: None,
@@ -153,7 +149,7 @@ impl App {
     pub fn open_config(&mut self) {
         self.state = AppState::Config;
         self.config_draft = Some(self.config.clone());
-        self.config_field = ConfigField::GroqApiUrl;
+        self.config_field = ConfigField::GroqModel;
         self.move_config_cursor_to_end();
     }
 

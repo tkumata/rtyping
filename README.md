@@ -2,7 +2,7 @@
 
 R-Typing is a terminal-based typing game built with Rust. It provides a TUI powered by `ratatui` and `crossterm`, real-time WPM feedback, optional audio, and multiple text generation sources.
 
-The game starts from a title menu where you can choose a generation source and play mode. All settings are configured through the in-app Config screen and saved to disk.
+The game starts from a title menu where you can choose a generation source and play mode. Use Config for game settings and the Groq model. Set the Groq key in your environment.
 
 Typing
 
@@ -22,7 +22,7 @@ Result
 - Optional BGM and typing feedback sound (configured in-app, saved to disk)
 - Local text generation with a 4-gram Markov chain
 - Remote text generation through GroqCloud
-- All settings and timed history saved under `~/.config/rtyping/`
+- Game settings, the Groq model and timed history saved under `~/.config/rtyping/`
 
 ## Run
 
@@ -46,7 +46,7 @@ cargo install --path .
 
 - Menu entries:
   - `Play with Local Generation`
-  - `Play with GroqCloud Generation` (shown only when Groq `API URL`, `API Key`, and `Model` are all configured)
+  - `Play with GroqCloud Generation` (shown only when `GROQ_API_KEY` and `Model` are both set)
   - `Rhythm Mode`
   - `Practice Mode`
   - `Stats`
@@ -61,11 +61,7 @@ cargo install --path .
 
 ## Config Screen
 
-The `Config` screen lets you edit Groq and game settings. The Groq fields are:
-
-- `API URL`
-- `API Key`
-- `Model`
+The `Config` screen lets you edit the Groq `Model` and game settings.
 
 Game Settings:
 
@@ -85,15 +81,12 @@ Controls:
 - `Enter`: save configuration
 - `Esc`: discard edits and return to the title screen
 
-The Groq API key stays masked while editing, with one mask character per stored character.
-
 Saved files:
 
 - `~/.config/rtyping/config.json`
-- `~/.config/rtyping/config.key`
 - `~/.config/rtyping/history.json`
 
-`config.json` stores encrypted API key data. The encryption key is stored separately in `config.key`. On upgrade, the app loads your Groq and game settings. Your next Config save writes the file without the retired Google AI Studio settings.
+The app ignores old URLs and stored API keys. Saving in Config removes those fields from the saved `config.json`. The app leaves any existing `config.key` untouched.
 
 `history.json` stores completed normal-mode results, including when the time limit is set to zero. Practice Mode results are not saved to history.
 
@@ -146,9 +139,10 @@ Select `Stats` in the title menu to open a bordered dialog with the saved Timed 
 
 ## GroqCloud
 
-- `API URL` should be the full chat completions endpoint you want to call
-- `Model` is sent in the request body
-- `API Key` is sent as a bearer token
+Set `GROQ_API_KEY` in your environment before starting rtyping. Set `Model` in Config and save with Enter. Restart rtyping after changing the environment variable.
+
+- Requests go to <https://api.groq.com/openai/v1/chat/completions>
+- The request body contains the model. The Authorization header carries the key as a bearer token.
 - The prompt includes a per-request variation seed so repeated starts do not send identical instructions
 
 ## Text Length

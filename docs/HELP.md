@@ -18,7 +18,7 @@ Choose *Practice Mode* for accuracy, *Rhythm Mode* to type in time, or a play mo
 
 ## Title Screen
 
-- **Up / Down**: Select visible title menu entries. `Rhythm Mode` is always available. `Play with GroqCloud Generation` appears only when the Groq settings are complete.
+- **Up / Down**: Select visible title menu entries. `Rhythm Mode` is always available. `Play with GroqCloud Generation` appears only when both the GROQ_API_KEY environment variable and the Model in Config are set.
 - **Enter**: Confirm selection
 - **h**: Show/Hide this help
 - **Up / Down**: Scroll help text (when visible)
