@@ -93,9 +93,11 @@ mod tests {
     #[test]
     fn visible_menu_items_include_ready_provider_entries() {
         let mut app = new_app();
-        app.config.groq.api_url = "https://groq.example".to_string();
-        app.config.groq.api_key = "groq-key".to_string();
         app.config.groq.model = "groq-model".to_string();
+        assert!(!app.visible_menu_items().contains(&MenuItem::StartGameGroq));
+        app.config.groq.api_key = "  ".into();
+        assert!(!app.visible_menu_items().contains(&MenuItem::StartGameGroq));
+        app.config.groq.api_key = "groq-key".to_string();
 
         assert_eq!(
             app.visible_menu_items(),

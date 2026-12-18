@@ -39,8 +39,8 @@
   - `RUN-003`
     - `Practice Mode` 選択時は `Local` 生成かつタイムアウト無効で `Loading` に遷移し、生成完了で `Typing` に進む。
   - `RUN-005`
-    - `Play with GroqCloud Generation` は Groq の `API URL`、`API Key`、`Model`
-      がすべて空でない場合だけ表示し、選択時は `Groq` 生成で `Loading` に遷移し、生成完了で `Typing` に進む。
+    - `Play with GroqCloud Generation` は環境変数 `GROQ_API_KEY` と `Model`
+      がともに空白以外の文字を含む場合だけ表示する。選択すると `Loading` に遷移し、Groq で生成後に `Typing` に進む。
   - `RUN-006`
     - `Stats` 選択時は保存済み履歴を表示するダイアログを開く。
   - `RUN-008`
@@ -103,12 +103,12 @@
   - `CFG-015`
     - `Config` 画面の `Backspace` は現在入力位置の直前の文字を削除し、削除後のカーソルは 1 文字左へ移動する。
   - `CFG-016`
-    - `Config` 画面の API Key 欄は平文を表示せず、実文字数と同じ長さの `*` で表示する。
+    - Groq の入力欄は `Model` だけとする。
   - `CFG-017`
     - `SoundEnabled` は文字列入力欄ではないため、`Left` / `Right`、文字入力、`Backspace` で値を変更しない。
   - `CFG-019`
     - Config 画面では `Groq` と `Game Settings` の2ブロックを端末の既定の前景色の枠線で囲む。見出しは青で表示する。
-    - Config を開いたときは Groq の `API URL` にフォーカスを置く。
+    - Config を開いたときは Groq の `Model` にフォーカスを置く。
     - 各ブロックの上枠に見出しを表示する。設定項目の間に1行空け、最後の設定項目の直後に下枠を表示する。
   - `RUN-009`
     - `Config` 画面の変更は保存に成功したときに適用する。`Esc` は編集を破棄し、`Backspace` はカーソル直前の文字を削除する。
@@ -372,7 +372,8 @@ Loading を抜けた後に届いた生成結果から、ゲーム画面への遷
 
 ### API
 
-- Config の `API URL` に JSON を POST する。認証には `API Key` を Bearer トークンとして送る。
+- <https://api.groq.com/openai/v1/chat/completions> に JSON を POST する。
+  `GROQ_API_KEY` の値を Bearer トークンとして送る。
 - リクエストには `model` と `messages` を含める。`messages` には `user` ロールのプロンプトを 1 件入れる。
 - 成功応答の `choices[0].message.content` を出題文として読み取る。空白などの正規化は `GEN-004` に従う。
 - HTTP エラー、応答読み取り失敗、JSON 解析失敗、出題文を取得できない場合は生成失敗とする。
@@ -392,11 +393,11 @@ Loading を抜けた後に届いた生成結果から、ゲーム画面への遷
 ### 設定
 
 - `CFG-001`
-  - 保存時に `config.json` の `groq` セクションへ URL、モデル、暗号化済み API Key を書き込む。
+  - `config.json` の `groq` には `model` だけを保存する。
 - `CFG-002`
-  - API Key の平文は `config.json` に残さない。
+  - API Key は環境変数から取得する。ファイルには保存しない。
 - `CFG-003`
-  - 次回起動時に URL、モデル、API Key を復元できる。
+  - 旧設定の URL と鍵は無視する。次回保存時にこれらの項目を除く。
 - `CFG-010`
   - ゲーム設定は `config.json` の `game` セクションへ文字列として保存する。
   - 旧設定に `game` またはその項目がない場合は、該当項目に既定値を使う。
@@ -421,9 +422,9 @@ Loading を抜けた後に届いた生成結果から、ゲーム画面への遷
 - `RUN-007`
   - 生成失敗時は `Menu` に戻り、失敗理由を表示する。
 - `CFG-004`
-  - 鍵が見つからない場合は URL とモデルを復元する。API Key は空欄にし、警告を表示する。
+  - 鍵が未設定、空文字、空白だけの場合は Groq を非表示にする。
 - `CFG-005`
-  - `config.key` 破損時もアプリは継続し、非秘密情報だけを復元する。
+  - 旧 `config.key` は読み書きしない。
 - `CFG-007`
   - `config.json` の解析に失敗した場合は、エラーを表示して既定の設定で起動する。
 - `HIS-003`

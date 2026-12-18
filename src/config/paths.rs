@@ -4,14 +4,12 @@ use std::path::{Path, PathBuf};
 
 pub(super) struct ConfigPaths {
     pub config_path: PathBuf,
-    pub key_path: PathBuf,
 }
 
 impl ConfigPaths {
     pub(super) fn in_dir(base_dir: &Path) -> Self {
         Self {
             config_path: base_dir.join("config.json"),
-            key_path: base_dir.join("config.key"),
         }
     }
 }

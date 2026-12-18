@@ -28,7 +28,7 @@ use presentation::audio::Audio;
 use presentation::ui::app::App;
 
 fn main() -> io::Result<()> {
-    let (loaded_config, config_message) = match config::load_config() {
+    let (mut loaded_config, config_message) = match config::load_config() {
         Ok(report) => {
             let message = if report.warnings.is_empty() {
                 None
@@ -82,9 +82,19 @@ fn main() -> io::Result<()> {
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
+    let key_message = match std::env::var("GROQ_API_KEY") {
+        Ok(key) => {
+            loaded_config.groq.api_key = key;
+            None
+        }
+        Err(std::env::VarError::NotPresent) => None,
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Some("GROQ_API_KEY is not valid Unicode. Groq is disabled.".into())
+        }
+    };
     let mut app = App::new(loaded_config);
     app.set_history_entries(history_entries);
-    let startup_messages = [config_message, history_message, audio_message]
+    let startup_messages = [config_message, history_message, audio_message, key_message]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>();

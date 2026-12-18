@@ -77,7 +77,6 @@ mod tests {
     fn app_config() -> AppConfig {
         AppConfig {
             groq: ProviderConfig {
-                api_url: "https://groq.example".into(),
                 api_key: "groq-secret".into(),
                 model: "groq-model".into(),
             },
