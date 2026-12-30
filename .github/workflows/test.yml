@@ -6,6 +6,8 @@ on:
       - main
   pull_request:
 
+permissions: { contents: read }
+
 jobs:
   cargo-test:
     name: テスト実行 (${{ matrix.os }})

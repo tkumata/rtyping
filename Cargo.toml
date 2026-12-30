@@ -1,8 +1,8 @@
 [package]
 name = "rtyping"
-version = "1.0.48"
+version = "1.0.49"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.101"
 license = "MIT"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -22,7 +22,7 @@ rodio = "0.23.0"
 ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
 crossterm = { version = "0.29", features = ["event-stream"] }
 dirs = "7.0.0"
-reqwest = { version = "0.13.5", default-features = false, features = [
+reqwest = { version = "0.13.6", default-features = false, features = [
     "blocking",
     "json",
     "rustls",
